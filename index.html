@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="전국 시·군·구별 축제와 아이랑 갈 만한 공연·체험 행사를 날짜순으로 모아 보는 사이트">
+<style>html,body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>우리동네 행사·혜택</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: 동네 게시판. 위에 지역 고르기 바, 아래로 행사 카드가 날짜순으로 이어지는 한 줄 목록 */
+:root {
+  --bg: #f6f7f3;
+  --surface: #ffffff;
+  --ink: #18231f;
+  --muted: #5d6a64;
+  --line: #dfe4de;
+  --accent: #1f6b55;
+  --accent-ink: #ffffff;
+  --sign: #ffd23f;
+  --sign-ink: #2a2300;
+  --live: #c2410c;
+  --past: #8a948f;
+  --th-flower: #e2588a; --th-flower2: #f7a8c4;
+  --th-food: #e07b1f; --th-food2: #f6c169;
+  --th-light: #2b2f6b; --th-light2: #6a5acd;
+  --th-fire: #1b1d3a; --th-fire2: #b23a6a;
+  --th-winter: #3d8fd1; --th-winter2: #a9d8f5;
+  --th-sun: #e8613c; --th-sun2: #f7c65b;
+  --th-water: #1279a6; --th-water2: #5ac8d8;
+  --th-kids: #f2a900; --th-kids2: #ffe07a;
+  --th-music: #7a3fb0; --th-music2: #d38ce6;
+  --th-art: #0f8a7e; --th-art2: #8fd6c2;
+  --th-sport: #3c8a3a; --th-sport2: #a6d86b;
+  --th-tradition: #8c2f39; --th-tradition2: #d98f5c;
+  --th-etc: #1f6b55; --th-etc2: #7cc4a6;
+  --th-line: #ffffff;
+  --font-display: "Do Hyeon", "Noto Sans KR", system-ui, sans-serif;
+  --font-body: "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111715; --surface: #19211e; --ink: #e8eeea; --muted: #9fb0a8; --line: #2a3531;
+    --accent: #5cc6a3; --accent-ink: #0d1a15; --sign: #f5c518; --sign-ink: #1e1900; --live: #fb923c; --past: #6f7c76;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111715; --surface: #19211e; --ink: #e8eeea; --muted: #9fb0a8; --line: #2a3531;
+  --accent: #5cc6a3; --accent-ink: #0d1a15; --sign: #f5c518; --sign-ink: #1e1900; --live: #fb923c; --past: #6f7c76;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 860px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; display: grid; gap: 20px; }
+header { display: grid; gap: 6px; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .06em; color: var(--muted); font-weight: 500; }
+.eyebrow .dot { width: 10px; height: 10px; background: var(--sign); border: 2px solid var(--sign-ink); border-radius: 2px; transform: rotate(45deg); }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 6vw, 42px); line-height: 1.15; margin: 0; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 60ch; }
+
+.picker { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.field { display: grid; gap: 4px; flex: 1 1 160px; min-width: 0; }
+.field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+select, input[type="search"] { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; width: 100%; }
+select:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--sign); outline-offset: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chip.kid[aria-pressed="true"] { background: var(--sign); color: var(--sign-ink); border-color: var(--sign-ink); }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tab { font: inherit; font-family: var(--font-display); font-size: 20px; background: none; border: none; color: var(--muted); padding: 6px 14px 10px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+.summary { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; color: var(--muted); font-size: 14px; }
+.summary strong { font-family: var(--font-display); font-weight: 400; font-size: 26px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.list { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
+.ev { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: start; }
+.ev.is-past .thumb { filter: saturate(.55); }
+.ev.is-past h3 { color: var(--muted); }
+.thumb { position: relative; width: 100%; aspect-ratio: 1; max-width: 100%; border-radius: 10px; overflow: hidden; background: linear-gradient(150deg, var(--c1), var(--c2)); display: grid; place-items: center; }
+.thumb svg { width: 54%; height: 54%; }
+.thumb svg * { stroke: var(--th-line); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.thumb svg .f { fill: var(--th-line); stroke: none; }
+.thumb svg .h { fill: var(--th-line); fill-opacity: .35; }
+.thumb .when { position: absolute; left: 6px; bottom: 6px; background: var(--surface); color: var(--ink); font-family: var(--font-display); font-size: 15px; line-height: 1; padding: 4px 7px 3px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+.thumb .tag { position: absolute; right: 6px; top: 6px; font-size: 10px; font-weight: 700; color: var(--th-line); background: rgba(0,0,0,.28); padding: 1px 6px; border-radius: 4px; }
+.body { min-width: 0; display: grid; gap: 4px; }
+.top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ev h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.pill { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 1px 8px; white-space: nowrap; }
+.pill.live { background: var(--live); color: #fff; }
+.pill.soon { background: var(--accent); color: var(--accent-ink); }
+.pill.past { background: transparent; color: var(--past); border: 1px solid var(--past); }
+.pill.type { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+.facts b { color: var(--muted); font-weight: 500; margin-right: 2px; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--ink); }
+.pill.kid { background: var(--sign); color: var(--sign-ink); }
+.meta { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.desc { font-size: 14px; margin: 2px 0 0; overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; margin-top: 2px; }
+.links a { color: var(--accent); font-weight: 500; }
+.tel { user-select: all; font-variant-numeric: tabular-nums; }
+.more { font: inherit; justify-self: center; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 8px 20px; cursor: pointer; }
+
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 22px; display: grid; gap: 10px; justify-items: start; }
+.empty p { margin: 0; }
+.btn { font: inherit; background: var(--accent); color: var(--accent-ink); border: none; border-radius: 10px; padding: 8px 16px; cursor: pointer; text-decoration: none; display: inline-block; }
+
+.benefit { display: grid; gap: 14px; }
+.benefit .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 10px; }
+.benefit h3 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 22px; }
+.benefit ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.cats span { font-size: 13px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; color: var(--muted); }
+
+footer { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 4px; }
+footer a { color: inherit; }
+@media (max-width: 460px) {
+  .ev { grid-template-columns: 84px 1fr; gap: 12px; padding: 10px; }
+  .thumb .when { font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) { .ev { transition: border-color .15s; } .ev:hover { border-color: var(--accent); } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow"><span class="dot" aria-hidden="true"></span>전국 시·군·구 공식 데이터</span>
+    <h1>우리동네 행사·혜택</h1>
+    <p class="lede">지역을 고르면 그 동네 축제와 공연·체험 행사를 날짜순으로 보여드려요. 이번 주말에 아이랑 갈 곳만 골라 볼 수도 있어요.</p>
+  </header>
+
+  <section class="picker" aria-label="지역과 조건">
+    <div class="row">
+      <div class="field"><label for="sido">시·도</label><select id="sido"></select></div>
+      <div class="field"><label for="sgg">시·군·구</label><select id="sgg"></select></div>
+      <div class="field" style="flex-basis:220px"><label for="q">검색</label><input id="q" type="search" placeholder="예: 빛축제, 물놀이, 눈썰매"></div>
+    </div>
+    <div class="chips" role="group" aria-label="기간">
+      <button class="chip" data-range="weekend" aria-pressed="false">이번 주말</button>
+      <button class="chip" data-range="week" aria-pressed="false">이번 주</button>
+      <button class="chip" data-range="upcoming" aria-pressed="true">다가오는 전체</button>
+      <button class="chip" data-range="year" aria-pressed="false">올해 전체</button>
+      <button class="chip" data-range="all" aria-pressed="false">지난 행사 포함</button>
+    </div>
+    <div class="chips" role="group" aria-label="종류">
+      <button class="chip" data-type="" aria-pressed="true">모든 행사</button>
+      <button class="chip" data-type="fest" aria-pressed="false">축제</button>
+      <button class="chip" data-type="show" aria-pressed="false">공연·체험</button>
+      <button class="chip kid" id="kid" aria-pressed="false">아이·가족 행사만</button>
+    </div>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-events" aria-selected="true" aria-controls="panel-events">행사·축제</button>
+    <button class="tab" role="tab" id="tab-benefits" aria-selected="false" aria-controls="panel-benefits">혜택·지원금</button>
+  </div>
+
+  <section id="panel-events" role="tabpanel" aria-labelledby="tab-events" style="display:grid;gap:14px">
+    <div class="summary" id="summary"></div>
+    <ul class="list" id="list"></ul>
+    <button class="more" id="more" hidden>더 보기</button>
+    <div class="empty" id="empty" hidden></div>
+  </section>
+
+  <section id="panel-benefits" role="tabpanel" aria-labelledby="tab-benefits" class="benefit" hidden>
+    <div class="card">
+      <h3 id="bTitle">혜택 자동 연결 준비 중</h3>
+      <p style="margin:0">출산·육아, 다자녀, 세금 감면, 지원금 정보는 행정안전부의 공식 혜택 데이터(보조금24와 같은 데이터)에서 지역별로 자동으로 가져올 예정이에요. 이 데이터는 공공데이터포털 인증키가 있어야 받을 수 있어서, 키를 연결하면 이 탭이 채워져요.</p>
+      <div class="cats"><span>임신·출산</span><span>영유아·보육</span><span>다자녀</span><span>육아휴직</span><span>세금 감면</span><span>생활 지원금</span></div>
+    </div>
+    <div class="card">
+      <h3>지금 바로 찾아보기</h3>
+      <ol>
+        <li><a href="https://www.gov.kr" target="_blank" rel="noopener">정부24</a>에 로그인한 뒤 '보조금24'에서 받을 수 있는 혜택을 한 번에 조회할 수 있어요.</li>
+        <li><a href="https://www.bokjiro.go.kr" target="_blank" rel="noopener">복지로</a>에서 지역과 가구 상황(다자녀, 영유아 등)으로 복지 서비스를 찾을 수 있어요.</li>
+        <li id="bLocal">시·군·구청 홈페이지의 '분야별 정보 > 출산·육아' 메뉴에도 동네 자체 혜택이 올라와요.</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    <span>행사 출처: 공공데이터포털 <a href="https://www.data.go.kr/data/15013104/standard.do" target="_blank" rel="noopener">전국문화축제표준데이터</a>, <a href="https://www.data.go.kr/data/15013106/standard.do" target="_blank" rel="noopener">전국공연행사정보표준데이터</a> (각 지자체·기관 제공, 데이터 기준일 <span id="refDate">-</span>). 일정은 바뀔 수 있으니 가기 전에 주최 측에 꼭 확인하세요.</span>
+    <span>많은 축제가 매년 비슷한 시기에 열려요. 아직 내년 일정이 안 올라온 곳은 '지난 행사 포함'으로 작년 일정을 참고하세요.</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  const SIDO_ORDER = ['서울특별시','부산광역시','대구광역시','인천광역시','광주광역시','대전광역시','울산광역시','세종특별자치시','경기도','강원특별자치도','충청북도','충청남도','전북특별자치도','전라남도','전남광주통합특별시','경상북도','경상남도','제주특별자치도'];
+  const PAGE = 30;
+  const ART = {
+    flower: ['꽃', '<circle cx="32" cy="18" r="8" class="h"/><circle cx="45" cy="28" r="8" class="h"/><circle cx="40" cy="43" r="8" class="h"/><circle cx="24" cy="43" r="8" class="h"/><circle cx="19" cy="28" r="8" class="h"/><circle cx="32" cy="31" r="5" class="f"/><path d="M32 50v10M32 56c-5-1-8-4-9-7"/>'],
+    food: ['먹거리', '<path d="M10 32h44a22 18 0 0 1-44 0z" class="h"/><path d="M10 32h44a22 18 0 0 1-44 0zM22 52h20"/><path d="M24 24c-3-4 3-6 0-11M32 24c-3-4 3-6 0-11M40 24c-3-4 3-6 0-11"/>'],
+    light: ['빛', '<path d="M24 14h16l4 8v20l-4 6H24l-4-6V22z" class="h"/><path d="M24 14h16l4 8v20l-4 6H24l-4-6V22zM32 6v8M28 48v6h8v-6M20 32h24"/><circle cx="10" cy="14" r="1.5" class="f"/><circle cx="54" cy="10" r="1.5" class="f"/><circle cx="56" cy="40" r="1.5" class="f"/><circle cx="8" cy="44" r="1.5" class="f"/>'],
+    fire: ['불꽃', '<path d="M22 24v-8M22 24l7-5M22 24l8 2M22 24l5 7M22 24l-3 8M22 24l-8 3M22 24l-7-5M22 24l-2-9M44 40v-7M44 40l6-4M44 40l7 2M44 40l4 6M44 40l-2 7M44 40l-7 2M44 40l-6-5"/><circle cx="22" cy="24" r="2.5" class="f"/><circle cx="44" cy="40" r="2.5" class="f"/><path d="M30 60c2-10 0-16-6-22"/>'],
+    winter: ['겨울', '<path d="M32 8v48M11 20l42 24M11 44l42-24M26 12l6 6 6-6M26 52l6-6 6 6M10 27l8 1-3 8M54 37l-8-1 3-8M10 37l8-1-3-8M54 27l-8 1 3 8"/>'],
+    sun: ['해맞이', '<path d="M14 42a18 18 0 0 1 36 0z" class="h"/><path d="M14 42a18 18 0 0 1 36 0M6 42h52M10 50h44M18 57h28M32 12v8M14 20l5 5M50 20l-5 5"/>'],
+    water: ['바다·물', '<path d="M6 26c6-6 10-6 16 0s10 6 16 0 10-6 16 0 4 4 4 4M6 38c6-6 10-6 16 0s10 6 16 0 10-6 16 0 4 4 4 4M6 50c6-6 10-6 16 0s10 6 16 0 10-6 16 0 4 4 4 4"/><circle cx="48" cy="12" r="5" class="h"/>'],
+    kids: ['아이·가족', '<ellipse cx="24" cy="20" rx="10" ry="12" class="h"/><ellipse cx="42" cy="26" rx="9" ry="11" class="h"/><ellipse cx="24" cy="20" rx="10" ry="12"/><ellipse cx="42" cy="26" rx="9" ry="11"/><path d="M24 32l2 4M42 37l-2 4M26 36c-2 8 2 14 6 22M40 41c2 6-2 11-8 17"/>'],
+    music: ['공연·음악', '<path d="M24 46V14l26-6v30"/><circle cx="18" cy="46" r="6" class="h"/><circle cx="44" cy="40" r="6" class="h"/><circle cx="18" cy="46" r="6"/><circle cx="44" cy="40" r="6"/><path d="M24 22l26-6"/>'],
+    art: ['전시·예술', '<path d="M32 8C17 8 8 19 8 31c0 13 10 23 21 23 4 0 5-3 4-6-1-4 1-7 6-7h7c6 0 10-4 10-10C56 18 46 8 32 8z" class="h"/><path d="M32 8C17 8 8 19 8 31c0 13 10 23 21 23 4 0 5-3 4-6-1-4 1-7 6-7h7c6 0 10-4 10-10C56 18 46 8 32 8z"/><circle cx="20" cy="28" r="3" class="f"/><circle cx="28" cy="18" r="3" class="f"/><circle cx="40" cy="18" r="3" class="f"/><circle cx="47" cy="28" r="3" class="f"/>'],
+    sport: ['걷기·체육', '<path d="M6 54c10-4 14-14 24-14s14 8 28 4"/><path d="M40 40V10l14 6-14 6" class="h"/><path d="M40 40V10l14 6-14 6"/><circle cx="14" cy="22" r="4" class="h"/>'],
+    tradition: ['전통·문화', '<path d="M4 24c10 2 18-2 28-12 10 10 18 14 28 12-4 4-10 6-16 6H20c-6 0-12-2-16-6z" class="h"/><path d="M4 24c10 2 18-2 28-12 10 10 18 14 28 12-4 4-10 6-16 6H20c-6 0-12-2-16-6zM16 30v24M48 30v24M10 54h44M26 30v24M38 30v24"/>'],
+    etc: ['축제', '<path d="M6 14c9 8 17 10 26 10s17-2 26-10"/><path d="M12 19l2 8 5-6M24 23l2 8 4-7M36 24l3 7 3-8M48 20l3 7 3-8" class="h"/><path d="M12 19l2 8 5-6M24 23l2 8 4-7M36 24l3 7 3-8M48 20l3 7 3-8"/><path d="M14 56l18-22 18 22zM32 34v-4M26 56l6-10 6 10"/>']
+  };
+  const $ = (id) => document.getElementById(id);
+  const state = { sido: '', sgg: '', q: '', range: 'upcoming', type: '', kid: false, shown: PAGE, tab: 'events' };
+  let data = [];
+
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem('ourtown') || '{}'); } catch (e) { return {}; } },
+    set(v) { try { localStorage.setItem('ourtown', JSON.stringify(v)); } catch (e) {} }
+  };
+
+  const today = new Date(); today.setHours(0,0,0,0);
+  const toDate = (s) => { const [y,m,d] = (s || '').split('-').map(Number); return y ? new Date(y, (m||1)-1, d||1) : null; };
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt = (d) => `${d.getMonth()+1}.${d.getDate()}`;
+
+  function status(ev) {
+    const s = toDate(ev.s), e = toDate(ev.e) || s;
+    if (!s) return { k: 'past', t: '날짜 미정' };
+    if (e < today) return { k: 'past', t: '종료' };
+    if (s <= today) return { k: 'live', t: '진행 중' };
+    const days = Math.round((s - today) / 86400000);
+    return { k: 'soon', t: days === 0 ? '오늘' : `D-${days}` };
+  }
+
+  function filtered() {
+    const q = state.q.trim().toLowerCase();
+    const y = today.getFullYear();
+    const dow = (today.getDay() + 6) % 7; // 월=0
+    const mon = new Date(today); mon.setDate(today.getDate() - dow);
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+    const sat = new Date(mon); sat.setDate(mon.getDate() + 5);
+    const wkFrom = state.range === 'weekend' ? (today > sat ? today : sat) : today;
+    return data.filter((ev) => {
+      if (state.sido && ev.sd !== state.sido) return false;
+      if (state.sgg && ev.sg !== state.sgg) return false;
+      if (state.kid && !ev.k) return false;
+      if (state.type && ev.ty !== state.type) return false;
+      const e = toDate(ev.e) || toDate(ev.s);
+      if (state.range === 'upcoming' && (!e || e < today)) return false;
+      if (state.range === 'week' || state.range === 'weekend') { const st = toDate(ev.s); if (!e || !st || e < wkFrom || st > sun) return false; }
+      if (state.range === 'year' && !(String(ev.s).startsWith(String(y)) || String(ev.e).startsWith(String(y)))) return false;
+      if (q && !(`${ev.n} ${ev.c} ${ev.p} ${ev.a}`.toLowerCase().includes(q))) return false;
+      return true;
+    }).sort((a, b) => state.range === 'all' ? (b.s > a.s ? 1 : -1) : (a.s > b.s ? 1 : -1));
+  }
+
+  function card(ev) {
+    const st = status(ev), s = toDate(ev.s), e = toDate(ev.e);
+    const th = ART[ev.th] ? ev.th : 'etc', art = ART[th];
+    const range = s ? (e && +e !== +s ? `${s.getFullYear()}.${fmt(s)} ~ ${e.getFullYear() !== s.getFullYear() ? e.getFullYear() + '.' : ''}${fmt(e)}` : `${s.getFullYear()}.${fmt(s)}`) : '';
+    const where = [ev.sg || ev.sd, ev.p].filter(Boolean).join(' · ');
+    const links = [];
+    if (ev.u) { const href = /^https?:\/\//.test(ev.u) ? ev.u : 'http://' + ev.u; links.push(`<a href="${esc(href)}" target="_blank" rel="noopener">홈페이지</a>`); }
+    if (ev.t) links.push(`<span>문의 <span class="tel">${esc(ev.t)}</span></span>`);
+    if (ev.o) links.push(`<span>${ev.ty === 'show' ? '제공' : '주관'} ${esc(ev.o)}</span>`);
+    const facts = [];
+    if (ev.tm) facts.push(`<span><b>시간</b> ${esc(ev.tm)}</span>`);
+    if (ev.ag) facts.push(`<span><b>관람</b> ${esc(ev.ag)}</span>`);
+    if (ev.fe) facts.push(`<span><b>요금</b> ${esc(ev.fe)}</span>`);
+    return `<li class="ev${st.k === 'past' ? ' is-past' : ''}">
+      <div class="thumb" style="--c1:var(--th-${th});--c2:var(--th-${th}2)" role="img" aria-label="${art[0]} 행사 그림"><svg viewBox="0 0 64 64" aria-hidden="true">${art[1]}</svg><span class="tag">${art[0]}</span>${s ? `<span class="when">${s.getMonth()+1}.${s.getDate()}</span>` : ''}</div>
+      <div class="body">
+        <div class="top"><span class="pill ${st.k}">${st.t}</span><span class="pill type">${ev.ty === 'show' ? '공연·체험' : '축제'}</span>${ev.k ? '<span class="pill kid">아이·가족</span>' : ''}</div>
+        <h3>${esc(ev.n)}</h3>
+        <div class="meta">${esc(range)}${where ? ' · ' + esc(where) : ''}</div>
+        ${ev.c ? `<p class="desc">${esc(ev.c.length > 140 ? ev.c.slice(0, 140) + '…' : ev.c)}</p>` : ''}
+        ${facts.length ? `<div class="facts">${facts.join('')}</div>` : ''}
+        ${links.length ? `<div class="links">${links.join('')}</div>` : ''}
+      </div></li>`;
+  }
+
+  function regionName() { return state.sgg ? `${state.sido} ${state.sgg}` : (state.sido || '전국'); }
+
+  function render() {
+    const rows = filtered();
+    const rangeLabel = { weekend: '이번 주말', week: '이번 주', upcoming: '진행 중이거나 다가오는', year: `${today.getFullYear()}년`, all: '지난 행사까지 포함한' }[state.range];
+    const typeLabel = { '': '행사', fest: '축제', show: '공연·체험' }[state.type];
+    $('summary').innerHTML = `<strong>${rows.length.toLocaleString()}</strong><span>${esc(regionName())}의 ${rangeLabel}${state.kid ? ' 아이·가족' : ''} ${typeLabel}</span>`;
+    $('list').innerHTML = rows.slice(0, state.shown).map(card).join('');
+    $('more').hidden = rows.length <= state.shown;
+    $('more').textContent = `더 보기 (${(rows.length - state.shown).toLocaleString()}개 남음)`;
+    const empty = $('empty');
+    if (!rows.length) {
+      empty.hidden = false;
+      const hint = state.range !== 'all'
+        ? `<p>매년 열리는 축제가 많아요. 지난 일정을 보면 언제쯤 열릴지 가늠할 수 있어요.</p><button class="btn" id="showAll">지난 행사 포함해서 보기</button>`
+        : `<p>다른 시·군·구를 골라 보거나 검색어를 지워 보세요.</p>`;
+      empty.innerHTML = `<p><strong>${esc(regionName())}</strong>에 조건에 맞는 행사가 아직 없어요.</p>${hint}`;
+      const b = $('showAll'); if (b) b.onclick = () => setRange('all');
+    } else empty.hidden = true;
+    $('bTitle').textContent = `${regionName()} 혜택 자동 연결 준비 중`;
+    $('bLocal').textContent = state.sgg ? `${state.sgg}청 홈페이지의 '분야별 정보 > 출산·육아' 메뉴에도 동네 자체 혜택(다자녀 지원 등)이 올라와요.` : `시·군·구청 홈페이지의 '분야별 정보 > 출산·육아' 메뉴에도 동네 자체 혜택(다자녀 지원 등)이 올라와요.`;
+    store.set({ sido: state.sido, sgg: state.sgg, kid: state.kid, range: state.range });
+  }
+
+  function fillSido() {
+    const present = new Set(data.map((d) => d.sd));
+    $('sido').innerHTML = '<option value="">전국</option>' + SIDO_ORDER.filter((s) => present.has(s)).map((s) => `<option${s === state.sido ? ' selected' : ''}>${s}</option>`).join('');
+  }
+  function fillSgg() {
+    const list = [...new Set(data.filter((d) => d.sd === state.sido && d.sg).map((d) => d.sg))].sort((a, b) => a.localeCompare(b, 'ko'));
+    if (!list.includes(state.sgg)) state.sgg = '';
+    $('sgg').innerHTML = `<option value="">${state.sido ? '전체' : '시·도를 먼저 고르세요'}</option>` + list.map((s) => `<option${s === state.sgg ? ' selected' : ''}>${s}</option>`).join('');
+    $('sgg').disabled = !state.sido || !list.length;
+  }
+  function setRange(r) {
+    state.range = r; state.shown = PAGE;
+    document.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === r)));
+    render();
+  }
+  function setType(t) {
+    state.type = t; state.shown = PAGE;
+    document.querySelectorAll('[data-type]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === t)));
+    render();
+  }
+  function setTab(t) {
+    state.tab = t;
+    $('tab-events').setAttribute('aria-selected', String(t === 'events'));
+    $('tab-benefits').setAttribute('aria-selected', String(t === 'benefits'));
+    $('panel-events').hidden = t !== 'events';
+    $('panel-benefits').hidden = t !== 'benefits';
+  }
+
+  $('sido').onchange = (e) => { state.sido = e.target.value; state.sgg = ''; state.shown = PAGE; fillSgg(); render(); };
+  $('sgg').onchange = (e) => { state.sgg = e.target.value; state.shown = PAGE; render(); };
+  $('q').oninput = (e) => { state.q = e.target.value; state.shown = PAGE; render(); };
+  document.querySelectorAll('[data-range]').forEach((b) => b.onclick = () => setRange(b.dataset.range));
+  document.querySelectorAll('[data-type]').forEach((b) => b.onclick = () => setType(b.dataset.type));
+  $('kid').onclick = () => { state.kid = !state.kid; $('kid').setAttribute('aria-pressed', String(state.kid)); state.shown = PAGE; render(); };
+  $('more').onclick = () => { state.shown += PAGE; render(); };
+  $('tab-events').onclick = () => setTab('events');
+  $('tab-benefits').onclick = () => setTab('benefits');
+
+  $('summary').innerHTML = '<span>행사 정보를 불러오는 중이에요…</span>';
+  fetch('events.json').then((r) => r.json()).then((rows) => {
+    data = rows;
+    const saved = store.get();
+    if (saved.sido) state.sido = saved.sido;
+    if (saved.sgg) state.sgg = saved.sgg;
+    if (saved.kid) { state.kid = true; $('kid').setAttribute('aria-pressed', 'true'); }
+    const ref = rows.reduce((m, r) => (r.r > m ? r.r : m), '');
+    $('refDate').textContent = ref ? ref.replace(/-/g, '.') : '-';
+    fillSido(); fillSgg();
+    if (saved.range) setRange(saved.range); else render();
+  }).catch(() => {
+    $('summary').innerHTML = '<span>행사 정보를 불러오지 못했어요. 페이지를 새로고침해 주세요.</span>';
+  });
+})();
+</script>
+</body>
+</html>
