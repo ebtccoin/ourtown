@@ -48,6 +48,7 @@ def fetch():
     seen = set(load('kakao_seen.json'))
     cut = today(-30)
     out = [e for e in load('src_kakao.json') if (e.get('e') or e.get('s') or '') >= cut]
+    if not client: out = rule_extract.clean_old(out)
     todo, ids = [], set()
     for d in docs():
         if not d['id'] or d['id'] in seen or d['id'] in ids: continue

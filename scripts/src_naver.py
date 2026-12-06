@@ -101,6 +101,7 @@ def fetch():
     seen = set(load('naver_seen.json'))
     cut = today(-30)
     out = [e for e in load('src_naver.json') if (e.get('e') or e.get('s') or '') >= cut]
+    if not client: out = rule_extract.clean_old(out)
     todo, ids = [], set()
     for d in docs():
         if d['id'] in seen or d['id'] in ids: continue
