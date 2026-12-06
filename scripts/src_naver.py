@@ -1,7 +1,7 @@
 """네이버 검색 API(블로그·뉴스)로 축제·행사 글을 찾아 Claude로 날짜·장소를 뽑는다.
 
 공식 API라 약관 문제 없음. 하루 25,000회 무료.
-- developers.naver.com → Application 등록 → 사용 API '검색' → Client ID / Client Secret
+- 2026-07-31부터 신규 키는 NAVER API HUB(네이버 클라우드, 카드 등록 필요)에서만 발급. 기존 개발자센터 키도 동작.
 - GitHub Secrets: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, ANTHROPIC_API_KEY
 - 검색어는 scripts/naver_queries.txt. 결과는 data/src_naver.json 에 쌓이고(지난 행사는 정리), 읽은 글은 data/naver_seen.json 에 남긴다."""
 import html, os, re, time
@@ -30,8 +30,9 @@ def queries():
 
 def search(kind, q):
     url = f'https://openapi.naver.com/v1/search/{kind}.json?' + urllib.parse.urlencode({'query': q, 'display': 100, 'sort': 'date'})
-    req = urllib.request.Request(url, headers={'X-Naver-Client-Id': os.environ['NAVER_CLIENT_ID'],
-                                               'X-Naver-Client-Secret': os.environ['NAVER_CLIENT_SECRET']})
+    cid, sec = os.environ['NAVER_CLIENT_ID'], os.environ['NAVER_CLIENT_SECRET']
+    req = urllib.request.Request(url, headers={'X-Naver-Client-Id': cid, 'X-Naver-Client-Secret': sec,  # 개발자센터 키
+                                               'X-NCP-APIGW-API-KEY-ID': cid, 'X-NCP-APIGW-API-KEY': sec})  # API HUB 키
     for i in range(3):
         try: return json.load(urllib.request.urlopen(req, timeout=30)).get('items', [])
         except Exception as e:

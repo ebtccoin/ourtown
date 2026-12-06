@@ -23,12 +23,14 @@ jobs:
           KOPIS_KEY: ${{ secrets.KOPIS_KEY }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
           NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
           NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
           IG_MAX_POSTS: ${{ vars.IG_MAX_POSTS }}
           NAVER_MAX_DOCS: ${{ vars.NAVER_MAX_DOCS }}
+          KAKAO_MAX_DOCS: ${{ vars.KAKAO_MAX_DOCS }}
         run: python3 scripts/fetch_events.py events.json
       - name: 바뀐 내용이 있으면 저장
         run: |

@@ -11,20 +11,26 @@
 | 한국관광공사 TourAPI | 전국 축제·행사 (대표 사진 포함) | `DATA_GO_KR_KEY` | data.go.kr 에서 "한국관광공사_국문 관광정보 서비스_GW"(15101578) 활용신청 |
 | 문화포털 한눈에보는문화정보 | 공연·전시, 행사·축제, 교육·체험 (박물관·도서관·문화재단 등) | `DATA_GO_KR_KEY` (같은 키) | data.go.kr 에서 "한국문화정보원_한눈에보는문화정보조회서비스"(15138937) 활용신청 |
 | KOPIS 공연예술통합전산망 | 전국 공연장(대학 공연장 포함) 공연, 공연 축제 (포스터 포함) | `KOPIS_KEY` | kopis.or.kr 회원가입 → 공연통계 → 공연예술통합전산망 OpenAPI 신청 |
+| 카카오(다음) 블로그·카페·웹 검색 | 네이버와 같은 검색어로 찾은 최근 3주 글에서 AI가 뽑은 행사 | `KAKAO_REST_KEY`, `ANTHROPIC_API_KEY` | 아래 참고 |
 | 네이버 블로그·뉴스 검색 | `scripts/naver_queries.txt` 검색어(시도별 축제·행사·플리마켓 등)로 찾은 최근 3주 글에서 AI가 뽑은 행사 | `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `ANTHROPIC_API_KEY` | 아래 참고 |
 | 인스타그램 해시태그 | `scripts/hashtags.txt`의 태그 게시물에서 AI가 날짜·장소를 뽑은 행사 | `IG_USER_ID`, `IG_ACCESS_TOKEN`, `ANTHROPIC_API_KEY` | 아래 참고 |
 
 `DATA_GO_KR_KEY`는 data.go.kr 마이페이지의 **일반 인증키(Decoding)** 를 넣습니다.
 
-## 네이버 검색
+## 카카오(다음) 검색 (추천, 카드 등록 없음)
 
-1. developers.naver.com 에 네이버 아이디로 로그인
-2. 위쪽 메뉴 **Application → 애플리케이션 등록**
-3. 애플리케이션 이름: 아무거나(예: 우리동네행사), 사용 API: **검색** 선택, 환경: **WEB 설정** → 웹 서비스 URL에 `https://ebtccoin.github.io`
-4. 등록하면 나오는 **Client ID** → `NAVER_CLIENT_ID`, **Client Secret** → `NAVER_CLIENT_SECRET`
-5. console.anthropic.com 에서 API 키 → `ANTHROPIC_API_KEY` (글을 읽고 행사 정보를 뽑는 데 씀)
+1. developers.kakao.com 에 카카오 계정으로 로그인
+2. **내 애플리케이션 → 애플리케이션 추가하기** (앱 이름: 우리동네행사, 회사명: 개인 이름)
+3. 만든 앱의 **앱 키**에서 **REST API 키** 복사 → `KAKAO_REST_KEY`
+4. console.anthropic.com 에서 API 키 → `ANTHROPIC_API_KEY` (글을 읽고 행사 정보를 뽑는 데 씀)
 
-하루 25,000회까지 무료. 한 번 돌 때 검색 약 190회, AI는 최대 1,500개 글(25개씩 묶어 약 60번 호출)을 읽습니다. 줄이려면 Variables에 `NAVER_MAX_DOCS`.
+블로그·카페·웹 검색 각각 하루 30,000회 무료. 한 번 돌 때 검색 약 290회, AI는 최대 1,500개 글(25개씩 묶어 약 60번 호출). 줄이려면 Variables에 `KAKAO_MAX_DOCS`.
+
+## 네이버 검색 (선택)
+
+2026년 7월 31일부터 네이버 검색 API 신규 키는 개발자센터가 아니라 **NAVER API HUB**(네이버 클라우드)에서만 받을 수 있습니다.
+하루 25,000회 무료는 그대로지만 네이버 클라우드 가입, 실명 인증, 카드 등록이 필요합니다.
+받은 Client ID / Client Secret 을 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` 에 넣으면 됩니다.
 
 ## 인스타그램
 
