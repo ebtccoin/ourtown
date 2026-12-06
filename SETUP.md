@@ -1,0 +1,38 @@
+# 행사 수집 키 설정
+
+`scripts/fetch_events.py`가 매일 아침 6시(한국 시간)에 아래 출처를 모두 돌고, 이름·지역·기간이 겹치는 행사는 하나로 합쳐 `events.json`을 만듭니다.
+키가 없는 출처는 건너뛰고, 실패한 출처는 지난번 결과(`data/src_*.json`)를 그대로 씁니다. 출처별 결과는 `sources.json`에서 볼 수 있어요.
+
+키는 저장소 **Settings → Secrets and variables → Actions → New repository secret** 에 넣습니다.
+
+| 출처 | 담기는 행사 | Secret | 받는 곳 |
+|---|---|---|---|
+| 공공데이터 표준데이터 | 지자체 축제, 공연·행사 | 필요 없음 | – |
+| 한국관광공사 TourAPI | 전국 축제·행사 (대표 사진 포함) | `DATA_GO_KR_KEY` | data.go.kr 에서 "한국관광공사_국문 관광정보 서비스_GW"(15101578) 활용신청 |
+| 문화포털 한눈에보는문화정보 | 공연·전시, 행사·축제, 교육·체험 (박물관·도서관·문화재단 등) | `DATA_GO_KR_KEY` (같은 키) | data.go.kr 에서 "한국문화정보원_한눈에보는문화정보조회서비스"(15138937) 활용신청 |
+| KOPIS 공연예술통합전산망 | 전국 공연장(대학 공연장 포함) 공연, 공연 축제 (포스터 포함) | `KOPIS_KEY` | kopis.or.kr 회원가입 → 공연통계 → 공연예술통합전산망 OpenAPI 신청 |
+| 인스타그램 해시태그 | `scripts/hashtags.txt`의 태그 게시물에서 AI가 날짜·장소를 뽑은 행사 | `IG_USER_ID`, `IG_ACCESS_TOKEN`, `ANTHROPIC_API_KEY` | 아래 참고 |
+
+`DATA_GO_KR_KEY`는 data.go.kr 마이페이지의 **일반 인증키(Decoding)** 를 넣습니다.
+
+## 인스타그램
+
+크롤링은 인스타 약관 위반이라 공식 Graph API의 Hashtag Search만 씁니다.
+
+1. 인스타 계정을 **비즈니스(또는 크리에이터) 계정**으로 바꾸고 페이스북 페이지에 연결
+2. developers.facebook.com 에서 앱 만들기 → Instagram Graph API 추가 → **Instagram Public Content Access** 권한(해시태그 검색에 필요, 앱 검수 필요)
+3. 그래프 API 탐색기에서 `instagram_basic`, `pages_show_list` 권한으로 토큰 발급 → **장기 토큰(60일)** 으로 교환 → `IG_ACCESS_TOKEN`
+4. `GET /me/accounts?fields=instagram_business_account` 로 나온 ID → `IG_USER_ID`
+5. console.anthropic.com 에서 API 키 → `ANTHROPIC_API_KEY`
+
+제한: 7일 동안 서로 다른 해시태그 30개, 해시태그별 최근 24시간 게시물만 조회됩니다. 그래서 매일 돌려서 쌓습니다.
+장기 토큰은 60일마다 새로 받아 넣어야 합니다.
+
+선택 설정(Variables 탭): `CLAUDE_MODEL`(기본 `claude-opus-5-5`), `IG_MAX_POSTS`(하루에 AI로 읽을 게시물 최대 수, 기본 300).
+
+## 직접 돌려 보기
+
+```
+DATA_GO_KR_KEY=... KOPIS_KEY=... python3 scripts/fetch_events.py events.json          # 전부
+python3 scripts/fetch_events.py events.json kopis                                    # KOPIS만 새로 받고 나머지는 저장된 것 사용
+```

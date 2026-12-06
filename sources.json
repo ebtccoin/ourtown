@@ -1,0 +1,12 @@
+{
+ "updated": "2026-12-06 16:02",
+ "total": 9520,
+ "upcoming": 2899,
+ "sources": {
+  "tour": "키 없음: DATA_GO_KR_KEY",
+  "standard": "4036건 (20초)",
+  "kopis": "5714건 (268초)",
+  "culture": "키 없음: DATA_GO_KR_KEY",
+  "instagram": "키 없음: IG_USER_ID, IG_ACCESS_TOKEN, ANTHROPIC_API_KEY"
+ }
+}

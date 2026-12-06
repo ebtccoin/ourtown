@@ -84,6 +84,8 @@ select:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible
 .ev.is-past h3 { color: var(--muted); }
 .thumb { position: relative; width: 100%; aspect-ratio: 1; max-width: 100%; border-radius: 10px; overflow: hidden; background: linear-gradient(150deg, var(--c1), var(--c2)); display: grid; place-items: center; }
 .thumb svg { width: 54%; height: 54%; }
+.thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pill.src { background: transparent; color: var(--muted); border: 1px dashed var(--line); font-weight: 500; }
 .thumb svg * { stroke: var(--th-line); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .thumb svg .f { fill: var(--th-line); stroke: none; }
 .thumb svg .h { fill: var(--th-line); fill-opacity: .35; }
@@ -186,7 +188,7 @@ footer a { color: inherit; }
   </section>
 
   <footer>
-    <span>행사 출처: 공공데이터포털 <a href="https://www.data.go.kr/data/15013104/standard.do" target="_blank" rel="noopener">전국문화축제표준데이터</a>, <a href="https://www.data.go.kr/data/15013106/standard.do" target="_blank" rel="noopener">전국공연행사정보표준데이터</a> (각 지자체·기관 제공, 데이터 기준일 <span id="refDate">-</span>). 일정은 바뀔 수 있으니 가기 전에 주최 측에 꼭 확인하세요.</span>
+    <span>행사 출처: 공공데이터포털 <a href="https://www.data.go.kr/data/15013104/standard.do" target="_blank" rel="noopener">전국문화축제표준데이터</a>·<a href="https://www.data.go.kr/data/15013106/standard.do" target="_blank" rel="noopener">전국공연행사정보표준데이터</a>, 한국관광공사 TourAPI, <a href="https://www.kopis.or.kr" target="_blank" rel="noopener">KOPIS 공연예술통합전산망</a>, 문화포털 한눈에보는문화정보, 인스타그램 해시태그 게시물(AI 정리). 마지막 갱신 <span id="refDate">-</span>. 일정은 바뀔 수 있으니 가기 전에 주최 측에 꼭 확인하세요.</span>
     <span>많은 축제가 매년 비슷한 시기에 열려요. 아직 내년 일정이 안 올라온 곳은 '지난 행사 포함'으로 작년 일정을 참고하세요.</span>
   </footer>
 </div>
@@ -261,7 +263,9 @@ footer a { color: inherit; }
     const range = s ? (e && +e !== +s ? `${s.getFullYear()}.${fmt(s)} ~ ${e.getFullYear() !== s.getFullYear() ? e.getFullYear() + '.' : ''}${fmt(e)}` : `${s.getFullYear()}.${fmt(s)}`) : '';
     const where = [ev.sg || ev.sd, ev.p].filter(Boolean).join(' · ');
     const links = [];
-    if (ev.u) { const href = /^https?:\/\//.test(ev.u) ? ev.u : 'http://' + ev.u; links.push(`<a href="${esc(href)}" target="_blank" rel="noopener">홈페이지</a>`); }
+    const insta = String(ev.sr || '').split(',')[0] === 'instagram';
+    if (ev.u) { const href = /^https?:\/\//.test(ev.u) ? ev.u : 'http://' + ev.u; links.push(`<a href="${esc(href)}" target="_blank" rel="noopener">${insta ? '인스타 게시물' : /kopis/.test(href) ? '공연 정보' : '홈페이지'}</a>`); }
+    else links.push(`<a href="https://search.naver.com/search.naver?query=${encodeURIComponent(ev.n)}" target="_blank" rel="noopener">검색해 보기</a>`);
     if (ev.t) links.push(`<span>문의 <span class="tel">${esc(ev.t)}</span></span>`);
     if (ev.o) links.push(`<span>${ev.ty === 'show' ? '제공' : '주관'} ${esc(ev.o)}</span>`);
     const facts = [];
@@ -269,9 +273,9 @@ footer a { color: inherit; }
     if (ev.ag) facts.push(`<span><b>관람</b> ${esc(ev.ag)}</span>`);
     if (ev.fe) facts.push(`<span><b>요금</b> ${esc(ev.fe)}</span>`);
     return `<li class="ev${st.k === 'past' ? ' is-past' : ''}">
-      <div class="thumb" style="--c1:var(--th-${th});--c2:var(--th-${th}2)" role="img" aria-label="${art[0]} 행사 그림"><svg viewBox="0 0 64 64" aria-hidden="true">${art[1]}</svg><span class="tag">${art[0]}</span>${s ? `<span class="when">${s.getMonth()+1}.${s.getDate()}</span>` : ''}</div>
+      <div class="thumb" style="--c1:var(--th-${th});--c2:var(--th-${th}2)" role="img" aria-label="${art[0]} 행사 그림"><svg viewBox="0 0 64 64" aria-hidden="true">${art[1]}</svg>${ev.im ? `<img src="${esc(ev.im)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="tag">${art[0]}</span>`}${s ? `<span class="when">${s.getMonth()+1}.${s.getDate()}</span>` : ''}</div>
       <div class="body">
-        <div class="top"><span class="pill ${st.k}">${st.t}</span><span class="pill type">${ev.ty === 'show' ? '공연·체험' : '축제'}</span>${ev.k ? '<span class="pill kid">아이·가족</span>' : ''}</div>
+        <div class="top"><span class="pill ${st.k}">${st.t}</span><span class="pill type">${ev.ty === 'show' ? '공연·체험' : '축제'}</span>${ev.k ? '<span class="pill kid">아이·가족</span>' : ''}${insta ? '<span class="pill src" title="인스타 게시물에서 AI가 뽑은 정보라 날짜·장소를 꼭 확인하세요">인스타 제보</span>' : ''}</div>
         <h3>${esc(ev.n)}</h3>
         <div class="meta">${esc(range)}${where ? ' · ' + esc(where) : ''}</div>
         ${ev.c ? `<p class="desc">${esc(ev.c.length > 140 ? ev.c.slice(0, 140) + '…' : ev.c)}</p>` : ''}
@@ -351,6 +355,7 @@ footer a { color: inherit; }
     if (saved.kid) { state.kid = true; $('kid').setAttribute('aria-pressed', 'true'); }
     const ref = rows.reduce((m, r) => (r.r > m ? r.r : m), '');
     $('refDate').textContent = ref ? ref.replace(/-/g, '.') : '-';
+    fetch('sources.json').then((r) => r.json()).then((m) => { if (m.updated) $('refDate').textContent = m.updated.slice(0, 10).replace(/-/g, '.'); }).catch(() => {});
     fillSido(); fillSgg();
     if (saved.range) setRange(saved.range); else render();
   }).catch(() => {
