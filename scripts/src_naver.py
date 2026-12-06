@@ -1,7 +1,7 @@
 """네이버 검색 API(블로그·뉴스)로 축제·행사 글을 찾아 Claude로 날짜·장소를 뽑는다.
 
 공식 API라 약관 문제 없음. 하루 25,000회 무료.
-- 2026-07-31부터 신규 키는 NAVER API HUB(네이버 클라우드, 카드 등록 필요)에서만 발급. 기존 개발자센터 키도 동작.
+- 2026-07-31부터 신규 키는 NAVER API HUB(네이버 클라우드, 카드 등록 필요)에서만 발급. API HUB 키와 예전 개발자센터 키 모두 동작.
 - GitHub Secrets: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, ANTHROPIC_API_KEY
 - 검색어는 scripts/naver_queries.txt. 결과는 data/src_naver.json 에 쌓이고(지난 행사는 정리), 읽은 글은 data/naver_seen.json 에 남긴다."""
 import html, os, re, time
@@ -28,15 +28,31 @@ def queries():
     return out
 
 
-def search(kind, q):
-    url = f'https://openapi.naver.com/v1/search/{kind}.json?' + urllib.parse.urlencode({'query': q, 'display': 100, 'sort': 'date'})
+HUB = 'https://naverapihub.apigw.ntruss.com/search/v1/{kind}'   # NAVER API HUB (2026-07-31 이후 새 키)
+OLD = 'https://openapi.naver.com/v1/search/{kind}.json'           # 예전 개발자센터 키 (2027-06-30까지)
+_mode = []  # 처음 성공한 방식을 기억한다
+
+
+def _get(mode, kind, q):
     cid, sec = os.environ['NAVER_CLIENT_ID'], os.environ['NAVER_CLIENT_SECRET']
-    req = urllib.request.Request(url, headers={'X-Naver-Client-Id': cid, 'X-Naver-Client-Secret': sec,  # 개발자센터 키
-                                               'X-NCP-APIGW-API-KEY-ID': cid, 'X-NCP-APIGW-API-KEY': sec})  # API HUB 키
+    p = {'query': q, 'display': 100, 'sort': 'date'}
+    if mode == 'hub':
+        url, h = HUB.format(kind=kind) + '?' + urllib.parse.urlencode(dict(p, format='json')), {'X-NCP-APIGW-API-KEY-ID': cid, 'X-NCP-APIGW-API-KEY': sec}
+    else:
+        url, h = OLD.format(kind=kind) + '?' + urllib.parse.urlencode(p), {'X-Naver-Client-Id': cid, 'X-Naver-Client-Secret': sec}
+    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30)).get('items', [])
+
+
+def search(kind, q):
     for i in range(3):
-        try: return json.load(urllib.request.urlopen(req, timeout=30)).get('items', [])
-        except Exception as e:
-            print(f'  검색 실패({q}):', str(e)[:100]); time.sleep(2 + i * 3)
+        for mode in (_mode or ['hub', 'old']):
+            try:
+                items = _get(mode, kind, q)
+                if not _mode: _mode.append(mode); print('  네이버 연결 방식:', 'API HUB' if mode == 'hub' else '개발자센터')
+                return items
+            except Exception as e:
+                err = e
+        print(f'  검색 실패({q}):', str(err)[:100]); time.sleep(2 + i * 3)
     return []
 
 
