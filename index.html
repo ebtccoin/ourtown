@@ -67,6 +67,11 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 
 select, input[type="search"] { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; width: 100%; }
 select:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--sign); outline-offset: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.strip { display: grid; gap: 6px; }
+.strip > span { font-size: 12px; color: var(--muted); font-weight: 500; }
+.scroller { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.scroller .chip { flex: 0 0 auto; white-space: nowrap; }
+.chip small { font-size: 11px; opacity: .7; margin-left: 4px; font-variant-numeric: tabular-nums; }
 .chip { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .chip.kid[aria-pressed="true"] { background: var(--sign); color: var(--sign-ink); border-color: var(--sign-ink); }
@@ -139,6 +144,8 @@ footer a { color: inherit; }
   </header>
 
   <section class="picker" aria-label="지역과 조건">
+    <div class="strip"><span>지역</span><div class="scroller" id="regionTabs" role="group" aria-label="지역"></div></div>
+    <div class="strip"><span>월별</span><div class="scroller" id="monthTabs" role="group" aria-label="월"></div></div>
     <div class="row">
       <div class="field"><label for="sido">시·도</label><select id="sido"></select></div>
       <div class="field"><label for="sgg">시·군·구</label><select id="sgg"></select></div>
@@ -213,7 +220,7 @@ footer a { color: inherit; }
     etc: ['축제', '<path d="M6 14c9 8 17 10 26 10s17-2 26-10"/><path d="M12 19l2 8 5-6M24 23l2 8 4-7M36 24l3 7 3-8M48 20l3 7 3-8" class="h"/><path d="M12 19l2 8 5-6M24 23l2 8 4-7M36 24l3 7 3-8M48 20l3 7 3-8"/><path d="M14 56l18-22 18 22zM32 34v-4M26 56l6-10 6 10"/>']
   };
   const $ = (id) => document.getElementById(id);
-  const state = { sido: '', sgg: '', q: '', range: 'upcoming', type: '', kid: false, shown: PAGE, tab: 'events' };
+  const state = { sido: '', sgg: '', q: '', month: '', range: 'upcoming', type: '', kid: false, shown: PAGE, tab: 'events' };
   let data = [];
 
   const store = {
@@ -235,7 +242,15 @@ footer a { color: inherit; }
     return { k: 'soon', t: days === 0 ? '오늘' : `D-${days}` };
   }
 
-  function filtered() {
+  const SHORT = { '서울특별시':'서울','부산광역시':'부산','대구광역시':'대구','인천광역시':'인천','광주광역시':'광주','대전광역시':'대전','울산광역시':'울산','세종특별자치시':'세종','경기도':'경기','강원특별자치도':'강원','충청북도':'충북','충청남도':'충남','전북특별자치도':'전북','전라남도':'전남','전남광주통합특별시':'전남광주','경상북도':'경북','경상남도':'경남','제주특별자치도':'제주' };
+  const ym = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  function inMonth(ev, m) { // 행사 기간이 그 달에 걸쳐 있으면 포함
+    const s = (ev.s || '').slice(0, 7), e = (ev.e || ev.s || '').slice(0, 7);
+    return s && s <= m && e >= m;
+  }
+
+  function filtered(skip) {
+    skip = skip || {};
     const q = state.q.trim().toLowerCase();
     const y = today.getFullYear();
     const dow = (today.getDay() + 6) % 7; // 월=0
@@ -244,17 +259,20 @@ footer a { color: inherit; }
     const sat = new Date(mon); sat.setDate(mon.getDate() + 5);
     const wkFrom = state.range === 'weekend' ? (today > sat ? today : sat) : today;
     return data.filter((ev) => {
-      if (state.sido && ev.sd !== state.sido) return false;
-      if (state.sgg && ev.sg !== state.sgg) return false;
+      if (!skip.region && state.sido && ev.sd !== state.sido) return false;
+      if (!skip.region && state.sgg && ev.sg !== state.sgg) return false;
       if (state.kid && !ev.k) return false;
       if (state.type && ev.ty !== state.type) return false;
+      const qok = !q || `${ev.n} ${ev.c} ${ev.p} ${ev.a}`.toLowerCase().includes(q);
+      if (!skip.month && state.month) return inMonth(ev, state.month) && qok;  // 월 탭을 고르면 기간 버튼 대신 그 달
+      if (skip.month) { const e2 = toDate(ev.e) || toDate(ev.s); return !!e2 && e2 >= today && qok; }  // 월별 개수 셀 때
       const e = toDate(ev.e) || toDate(ev.s);
       if (state.range === 'upcoming' && (!e || e < today)) return false;
       if (state.range === 'week' || state.range === 'weekend') { const st = toDate(ev.s); if (!e || !st || e < wkFrom || st > sun) return false; }
       if (state.range === 'year' && !(String(ev.s).startsWith(String(y)) || String(ev.e).startsWith(String(y)))) return false;
       if (q && !(`${ev.n} ${ev.c} ${ev.p} ${ev.a}`.toLowerCase().includes(q))) return false;
       return true;
-    }).sort((a, b) => state.range === 'all' ? (b.s > a.s ? 1 : -1) : (a.s > b.s ? 1 : -1));
+    }).sort((a, b) => state.range === 'all' && !state.month ? (b.s > a.s ? 1 : -1) : (a.s > b.s ? 1 : -1));
   }
 
   function card(ev) {
@@ -286,11 +304,34 @@ footer a { color: inherit; }
 
   function regionName() { return state.sgg ? `${state.sido} ${state.sgg}` : (state.sido || '전국'); }
 
+  function renderTabs() {
+    const base = filtered({ region: true });
+    const cnt = {}; base.forEach((ev) => { cnt[ev.sd] = (cnt[ev.sd] || 0) + 1; });
+    $('regionTabs').innerHTML = `<button class="chip" data-sd="" aria-pressed="${!state.sido}">전국<small>${base.length.toLocaleString()}</small></button>` +
+      SIDO_ORDER.filter((s) => cnt[s]).map((s) => `<button class="chip" data-sd="${s}" aria-pressed="${state.sido === s}">${SHORT[s] || s}<small>${cnt[s].toLocaleString()}</small></button>`).join('');
+    const pool = filtered({ month: true });
+    const months = []; const d = new Date(today.getFullYear(), today.getMonth(), 1);
+    for (let i = 0; i < 12; i++) { months.push(ym(d)); d.setMonth(d.getMonth() + 1); }
+    $('monthTabs').innerHTML = `<button class="chip" data-month="" aria-pressed="${!state.month}">전체</button>` + months.map((m) => {
+      const n = pool.filter((ev) => inMonth(ev, m)).length;
+      const [yy, mm] = m.split('-').map(Number);
+      return `<button class="chip" data-month="${m}" aria-pressed="${state.month === m}">${yy !== today.getFullYear() && mm === 1 ? yy + '년 ' : ''}${mm}월<small>${n.toLocaleString()}</small></button>`;
+    }).join('');
+    $('regionTabs').querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { state.sido = b.dataset.sd; state.sgg = ''; state.shown = PAGE; fillSido(); fillSgg(); render(); });
+    $('monthTabs').querySelectorAll('[data-month]').forEach((b) => b.onclick = () => {
+      state.month = b.dataset.month; state.shown = PAGE;
+      document.querySelectorAll('[data-range]').forEach((x) => x.setAttribute('aria-pressed', String(!state.month && x.dataset.range === state.range)));
+      render();
+    });
+  }
+
   function render() {
+    renderTabs();
     const rows = filtered();
     const rangeLabel = { weekend: '이번 주말', week: '이번 주', upcoming: '진행 중이거나 다가오는', year: `${today.getFullYear()}년`, all: '지난 행사까지 포함한' }[state.range];
     const typeLabel = { '': '행사', fest: '축제', show: '공연·체험' }[state.type];
-    $('summary').innerHTML = `<strong>${rows.length.toLocaleString()}</strong><span>${esc(regionName())}의 ${rangeLabel}${state.kid ? ' 아이·가족' : ''} ${typeLabel}</span>`;
+    const monthLabel = state.month ? `${Number(state.month.slice(5))}월에 열리는` : '';
+    $('summary').innerHTML = `<strong>${rows.length.toLocaleString()}</strong><span>${esc(regionName())}의 ${monthLabel || rangeLabel}${state.kid ? ' 아이·가족' : ''} ${typeLabel}</span>`;
     $('list').innerHTML = rows.slice(0, state.shown).map(card).join('');
     $('more').hidden = rows.length <= state.shown;
     $('more').textContent = `더 보기 (${(rows.length - state.shown).toLocaleString()}개 남음)`;
@@ -319,7 +360,7 @@ footer a { color: inherit; }
     $('sgg').disabled = !state.sido || !list.length;
   }
   function setRange(r) {
-    state.range = r; state.shown = PAGE;
+    state.range = r; state.month = ''; state.shown = PAGE;
     document.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === r)));
     render();
   }
