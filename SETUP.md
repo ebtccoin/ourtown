@@ -22,7 +22,7 @@
 1. developers.kakao.com 에 카카오 계정으로 로그인
 2. **내 애플리케이션 → 애플리케이션 추가하기** (앱 이름: 우리동네행사, 회사명: 개인 이름)
 3. 만든 앱의 **앱 키**에서 **REST API 키** 복사 → `KAKAO_REST_KEY`
-4. console.anthropic.com 에서 API 키 → `ANTHROPIC_API_KEY` (글을 읽고 행사 정보를 뽑는 데 씀)
+4. (선택) `ANTHROPIC_API_KEY` 가 있으면 AI가 글을 읽고, 없으면 무료 규칙 추출(제목의 행사 이름 + 본문의 날짜·지역)을 씀
 
 블로그·카페·웹 검색 각각 하루 30,000회 무료. 한 번 돌 때 검색 약 290회, AI는 최대 1,500개 글(25개씩 묶어 약 60번 호출). 줄이려면 Variables에 `KAKAO_MAX_DOCS`.
 
