@@ -7,11 +7,11 @@
 import json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import save, load, today
-import src_standard, src_kopis, src_tour, src_culture, src_instagram
+import src_standard, src_kopis, src_tour, src_culture, src_instagram, src_naver, src_kakao
 
 # 앞에 있을수록 정보가 정확하다고 보고, 중복을 합칠 때 그 값을 먼저 쓴다.
-SOURCES = {'tour': src_tour, 'standard': src_standard, 'kopis': src_kopis, 'culture': src_culture, 'instagram': src_instagram}
-LABEL = {'tour': '관광공사', 'standard': '공공데이터', 'kopis': 'KOPIS', 'culture': '문화포털', 'instagram': '인스타그램'}
+SOURCES = {'tour': src_tour, 'standard': src_standard, 'kopis': src_kopis, 'culture': src_culture, 'instagram': src_instagram, 'naver': src_naver, 'kakao': src_kakao}
+LABEL = {'tour': '관광공사', 'standard': '공공데이터', 'kopis': 'KOPIS', 'culture': '문화포털', 'instagram': '인스타그램', 'naver': '네이버 검색', 'kakao': '다음 검색'}
 
 
 def run_sources(only):
@@ -55,7 +55,7 @@ def _plus(d, n):
 
 def same(g, r):
     if not close(g, r): return False
-    if r['sr'] in g['src']:  # 같은 출처 안에서는 장소까지 같아야 중복 (예: '토요 문화공연'이 도서관마다 따로 있음)
+    if r['sr'] in g['src'] and r['sr'] not in ('naver', 'kakao', 'instagram'):  # 같은 출처 안에서는(AI 제보 출처 제외) 장소까지 같아야 중복 (예: '토요 문화공연'이 도서관마다 따로 있음)
         return nkey(g.get('p')) == nkey(r.get('p'))
     if g.get('sg') and r.get('sg') and g['sg'] != r['sg']: return False
     return True
