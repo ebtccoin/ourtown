@@ -7,10 +7,11 @@
 import json, os, time, urllib.parse, urllib.request
 from common import load, save, today, ymd
 from ai_extract import extract_batch, to_row
+import rule_extract
 from src_naver import queries, clean, EVENTISH, BATCH
 
 NAME = '카카오(다음) 블로그·카페·웹 검색(AI 추출)'
-NEEDS = ['KAKAO_REST_KEY', 'ANTHROPIC_API_KEY']
+NEEDS = ['KAKAO_REST_KEY']  # ANTHROPIC_API_KEY 가 있으면 AI, 없으면 무료 규칙 추출
 MAX_DOCS = int(os.environ.get('KAKAO_MAX_DOCS') or 1500)  # 한 번에 AI로 읽을 최대 글 수(비용 상한)
 KINDS = {'blog': '블로그', 'cafe': '카페', 'web': '웹문서'}
 
@@ -40,8 +41,10 @@ def docs():
 
 
 def fetch():
-    import anthropic
-    client = anthropic.Anthropic()
+    client = None
+    if os.environ.get('ANTHROPIC_API_KEY'):
+        import anthropic
+        client = anthropic.Anthropic()
     seen = set(load('kakao_seen.json'))
     cut = today(-30)
     out = [e for e in load('src_kakao.json') if (e.get('e') or e.get('s') or '') >= cut]
@@ -49,12 +52,13 @@ def fetch():
     for d in docs():
         if not d['id'] or d['id'] in seen or d['id'] in ids: continue
         ids.add(d['id']); todo.append(d)
-        if len(todo) >= MAX_DOCS: break
-    print(f'  새 글 {len(todo)}개를 AI로 읽는 중')
+        if client and len(todo) >= MAX_DOCS: break  # AI는 비용 상한, 규칙 추출은 무료라 제한 없음
+    print(f"  새 글 {len(todo)}개를 {'AI' if client else '규칙(무료)'}로 읽는 중")
     added = 0
     for i in range(0, len(todo), BATCH):
         part = todo[i:i + BATCH]
-        for di, ev in extract_batch(client, part):
+        found = extract_batch(client, part) if client else [(j, ev) for j, d in enumerate(part) if (ev := rule_extract.extract(d))]
+        for di, ev in found:
             d = part[di]
             row = to_row(ev, d['url'], f"다음 {d['kind']}", d['date'], f"kakao:{d['id']}:{ev.get('name', '')[:20]}")
             if row:

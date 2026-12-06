@@ -7,10 +7,11 @@
 import html, os, re, time
 from common import load, save, today, ymd, ROOT
 from ai_extract import extract_batch, to_row
+import rule_extract
 import json, urllib.parse, urllib.request
 
 NAME = '네이버 블로그·뉴스 검색(AI 추출)'
-NEEDS = ['NAVER_CLIENT_ID', 'NAVER_CLIENT_SECRET', 'ANTHROPIC_API_KEY']
+NEEDS = ['NAVER_CLIENT_ID', 'NAVER_CLIENT_SECRET']  # ANTHROPIC_API_KEY 가 있으면 AI, 없으면 무료 규칙 추출
 MAX_DOCS = int(os.environ.get('NAVER_MAX_DOCS') or 1500)  # 한 번에 AI로 읽을 최대 글 수(비용 상한)
 BATCH = 25
 REGIONS = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
@@ -93,8 +94,10 @@ def docs():
 
 
 def fetch():
-    import anthropic
-    client = anthropic.Anthropic()
+    client = None
+    if os.environ.get('ANTHROPIC_API_KEY'):
+        import anthropic
+        client = anthropic.Anthropic()
     seen = set(load('naver_seen.json'))
     cut = today(-30)
     out = [e for e in load('src_naver.json') if (e.get('e') or e.get('s') or '') >= cut]
@@ -102,12 +105,13 @@ def fetch():
     for d in docs():
         if d['id'] in seen or d['id'] in ids: continue
         ids.add(d['id']); todo.append(d)
-        if len(todo) >= MAX_DOCS: break
-    print(f'  새 글 {len(todo)}개를 AI로 읽는 중')
+        if client and len(todo) >= MAX_DOCS: break  # AI는 비용 상한, 규칙 추출은 무료라 제한 없음
+    print(f"  새 글 {len(todo)}개를 {'AI' if client else '규칙(무료)'}로 읽는 중")
     added = 0
     for i in range(0, len(todo), BATCH):
         part = todo[i:i + BATCH]
-        for di, ev in extract_batch(client, part):
+        found = extract_batch(client, part) if client else [(j, ev) for j, d in enumerate(part) if (ev := rule_extract.extract(d))]
+        for di, ev in found:
             d = part[di]
             row = to_row(ev, d['url'], f"네이버 {d['kind']}", d['date'], f"naver:{d['id']}:{ev.get('name', '')[:20]}")
             if row: out.append(row); added += 1
