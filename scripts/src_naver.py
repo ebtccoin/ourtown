@@ -31,6 +31,23 @@ def queries():
 HUB = 'https://naverapihub.apigw.ntruss.com/search/v1/{kind}'   # NAVER API HUB (2026-07-31 이후 새 키)
 OLD = 'https://openapi.naver.com/v1/search/{kind}.json'           # 예전 개발자센터 키 (2027-06-30까지)
 _mode = []  # 처음 성공한 방식을 기억한다
+# 무료 범위를 절대 넘지 않도록 호출 수 상한(블로그 무료 제공량: 하루 25,000 / 월 775,000). 우리는 그 4% 이하만 쓴다.
+MAX_DAY = int(os.environ.get('NAVER_MAX_CALLS_DAY') or 1000)
+MAX_MONTH = int(os.environ.get('NAVER_MAX_CALLS_MONTH') or 30000)
+_usage = {}
+
+
+def _budget_ok():
+    if not _usage:
+        u = load('naver_usage.json', {})
+        if u.get('month') != today()[:7]: u = {'month': today()[:7], 'calls': 0}
+        if u.get('day') != today(): u.update(day=today(), day_calls=0)
+        _usage.update(u)
+    return _usage['day_calls'] < MAX_DAY and _usage['calls'] < MAX_MONTH
+
+
+def _count():
+    _usage['day_calls'] += 1; _usage['calls'] += 1
 
 
 def _get(mode, kind, q):
@@ -44,9 +61,12 @@ def _get(mode, kind, q):
 
 
 def search(kind, q):
+    if not _budget_ok():
+        return []  # 오늘(또는 이번 달) 무료 상한까지 썼으면 더 부르지 않는다
     for i in range(3):
         for mode in (_mode or ['hub', 'old']):
             try:
+                _count()  # 실패한 호출도 센다(보수적으로)
                 items = _get(mode, kind, q)
                 if not _mode: _mode.append(mode); print('  네이버 연결 방식:', 'API HUB' if mode == 'hub' else '개발자센터')
                 return items
@@ -59,14 +79,16 @@ def search(kind, q):
 def docs():
     since = today(-21)
     for q in queries():
-        for kind in ('blog', 'news'):
+        for kind in ('blog', 'news', 'cafearticle'):
             for it in search(kind, q):
-                date = ymd(it.get('postdate')) if kind == 'blog' else time.strftime('%Y-%m-%d', time.strptime(it['pubDate'][5:16], '%d %b %Y')) if it.get('pubDate') else ''
+                if kind == 'blog': date = ymd(it.get('postdate'))
+                elif kind == 'news' and it.get('pubDate'): date = time.strftime('%Y-%m-%d', time.strptime(it['pubDate'][5:16], '%d %b %Y'))
+                else: date = ''  # 카페 검색 결과에는 작성일이 없다(최신순으로만 받음)
                 if date and date < since: continue
                 title, text = clean(it.get('title')), clean(it.get('description'))
                 if not EVENTISH.search(title + text): continue
                 yield {'id': it.get('link'), 'url': it.get('originallink') or it.get('link'), 'date': date or today(),
-                       'title': title, 'text': text, 'kind': '뉴스' if kind == 'news' else '블로그'}
+                       'title': title, 'text': text, 'kind': {'news': '뉴스', 'cafearticle': '카페'}.get(kind, '블로그')}
             time.sleep(0.1)
 
 
@@ -91,5 +113,9 @@ def fetch():
             if row: out.append(row); added += 1
         seen.update(x['id'] for x in part)
     save('naver_seen.json', sorted(seen)[-80000:])
+    import json as _j, os as _o
+    from common import DATA
+    with open(_o.path.join(DATA, 'naver_usage.json'), 'w') as f: _j.dump(_usage, f)
+    print(f"  네이버 호출: 오늘 {_usage.get('day_calls', 0)}회 / 이번 달 {_usage.get('calls', 0)}회 (상한 하루 {MAX_DAY}, 월 {MAX_MONTH})")
     print(f'  행사 {added}개 추가')
     return out
