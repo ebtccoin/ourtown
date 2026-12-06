@@ -13,7 +13,9 @@ NAME = '인스타그램 해시태그(AI 추출)'
 NEEDS = ['IG_USER_ID', 'IG_ACCESS_TOKEN', 'ANTHROPIC_API_KEY']
 CACHE = 'src_instagram.json'  # 누적형 소스: 실행할 때마다 이전 결과에 더한다
 GRAPH = 'https://graph.facebook.com/' + (os.environ.get('IG_GRAPH_VERSION') or 'v23.0')
-MODEL = os.environ.get('CLAUDE_MODEL') or 'claude-opus-5-5'
+MODEL = os.environ.get('CLAUDE_MODEL') or 'claude-haiku-5-5'  # 가장 저렴한 모델(입력 100만 토큰 $0.10)
+# Haiku는 서버 쪽 거절 대체(fallback)를 지원하지 않아서 Opus·Sonnet 계열일 때만 켠다
+FALLBACK = {'betas': ['server-side-fallback-2026-07-01'], 'fallbacks': 'default'} if ('opus' in MODEL or 'sonnet' in MODEL or 'fable' in MODEL) else {}
 MAX_POSTS = int(os.environ.get('IG_MAX_POSTS') or 300)  # 하루에 AI로 읽을 최대 게시물 수(비용 상한)
 EVENTISH = re.compile(r'축제|행사|공연|전시|체험|박람회|페스티벌|마켓|장터|콘서트|라인업|일시|기간|장소|\d{1,2}\s*[./월]\s*\d{1,2}')
 
@@ -88,8 +90,7 @@ def extract(client, m):
         content = ([{'type': 'image', 'source': {'type': 'url', 'url': img}}] if with_img else []) + [{'type': 'text', 'text': text}]
         try:
             r = client.beta.messages.create(
-                model=MODEL, max_tokens=4000, system=SYSTEM,
-                betas=['server-side-fallback-2026-07-01'], fallbacks='default',
+                model=MODEL, max_tokens=4000, system=SYSTEM, **FALLBACK,
                 output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': SCHEMA}},
                 messages=[{'role': 'user', 'content': content}])
         except Exception as e:  # 인스타 이미지 주소를 못 읽으면 글만으로 다시 시도
