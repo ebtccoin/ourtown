@@ -2,7 +2,9 @@
 import json, os
 from common import region, norm, clean_sgg, theme, s, KID, ymd, today
 
-MODEL = os.environ.get('CLAUDE_MODEL') or 'claude-opus-5-5'
+MODEL = os.environ.get('CLAUDE_MODEL') or 'claude-haiku-5-5'  # 가장 저렴한 모델(입력 100만 토큰 $0.10)
+# Haiku는 서버 쪽 거절 대체(fallback)를 지원하지 않아서 Opus·Sonnet 계열일 때만 켠다
+FALLBACK = {'betas': ['server-side-fallback-2026-07-01'], 'fallbacks': 'default'} if ('opus' in MODEL or 'sonnet' in MODEL or 'fable' in MODEL) else {}
 
 SCHEMA = {
     'type': 'object', 'additionalProperties': False, 'required': ['events'],
@@ -36,8 +38,7 @@ def extract_batch(client, docs):
     body = '\n\n'.join(f"[{i}] 작성일 {d['date']}\n제목: {d['title']}\n내용: {d['text']}" for i, d in enumerate(docs))
     try:
         r = client.beta.messages.create(
-            model=MODEL, max_tokens=16000, system=SYSTEM,
-            betas=['server-side-fallback-2026-07-01'], fallbacks='default',
+            model=MODEL, max_tokens=16000, system=SYSTEM, **FALLBACK,
             output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': SCHEMA}},
             messages=[{'role': 'user', 'content': body}])
     except Exception as e:
