@@ -1,0 +1,78 @@
+"""네이버 검색 API(블로그·뉴스)로 축제·행사 글을 찾아 Claude로 날짜·장소를 뽑는다.
+
+공식 API라 약관 문제 없음. 하루 25,000회 무료.
+- developers.naver.com → Application 등록 → 사용 API '검색' → Client ID / Client Secret
+- GitHub Secrets: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, ANTHROPIC_API_KEY
+- 검색어는 scripts/naver_queries.txt. 결과는 data/src_naver.json 에 쌓이고(지난 행사는 정리), 읽은 글은 data/naver_seen.json 에 남긴다."""
+import html, os, re, time
+from common import load, save, today, ymd, ROOT
+from ai_extract import extract_batch, to_row
+import json, urllib.parse, urllib.request
+
+NAME = '네이버 블로그·뉴스 검색(AI 추출)'
+NEEDS = ['NAVER_CLIENT_ID', 'NAVER_CLIENT_SECRET', 'ANTHROPIC_API_KEY']
+MAX_DOCS = int(os.environ.get('NAVER_MAX_DOCS') or 1500)  # 한 번에 AI로 읽을 최대 글 수(비용 상한)
+BATCH = 25
+REGIONS = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
+EVENTISH = re.compile(r'축제|행사|공연|전시|체험|박람회|페스티벌|마켓|장터|콘서트|라인업|개장|개최|열린다|열려')
+TAG = re.compile(r'<[^>]+>')
+clean = lambda t: html.unescape(TAG.sub('', t or '')).strip()
+
+
+def queries():
+    with open(os.path.join(ROOT, 'scripts', 'naver_queries.txt'), encoding='utf-8') as f:
+        lines = [l.strip() for l in f if l.strip() and not l.startswith('#')]
+    out = []
+    for l in lines:
+        out += [l.replace('{지역}', r) for r in REGIONS] if '{지역}' in l else [l]
+    return out
+
+
+def search(kind, q):
+    url = f'https://openapi.naver.com/v1/search/{kind}.json?' + urllib.parse.urlencode({'query': q, 'display': 100, 'sort': 'date'})
+    req = urllib.request.Request(url, headers={'X-Naver-Client-Id': os.environ['NAVER_CLIENT_ID'],
+                                               'X-Naver-Client-Secret': os.environ['NAVER_CLIENT_SECRET']})
+    for i in range(3):
+        try: return json.load(urllib.request.urlopen(req, timeout=30)).get('items', [])
+        except Exception as e:
+            print(f'  검색 실패({q}):', str(e)[:100]); time.sleep(2 + i * 3)
+    return []
+
+
+def docs():
+    since = today(-21)
+    for q in queries():
+        for kind in ('blog', 'news'):
+            for it in search(kind, q):
+                date = ymd(it.get('postdate')) if kind == 'blog' else time.strftime('%Y-%m-%d', time.strptime(it['pubDate'][5:16], '%d %b %Y')) if it.get('pubDate') else ''
+                if date and date < since: continue
+                title, text = clean(it.get('title')), clean(it.get('description'))
+                if not EVENTISH.search(title + text): continue
+                yield {'id': it.get('link'), 'url': it.get('originallink') or it.get('link'), 'date': date or today(),
+                       'title': title, 'text': text, 'kind': '뉴스' if kind == 'news' else '블로그'}
+            time.sleep(0.1)
+
+
+def fetch():
+    import anthropic
+    client = anthropic.Anthropic()
+    seen = set(load('naver_seen.json'))
+    cut = today(-30)
+    out = [e for e in load('src_naver.json') if (e.get('e') or e.get('s') or '') >= cut]
+    todo, ids = [], set()
+    for d in docs():
+        if d['id'] in seen or d['id'] in ids: continue
+        ids.add(d['id']); todo.append(d)
+        if len(todo) >= MAX_DOCS: break
+    print(f'  새 글 {len(todo)}개를 AI로 읽는 중')
+    added = 0
+    for i in range(0, len(todo), BATCH):
+        part = todo[i:i + BATCH]
+        for di, ev in extract_batch(client, part):
+            d = part[di]
+            row = to_row(ev, d['url'], f"네이버 {d['kind']}", d['date'], f"naver:{d['id']}:{ev.get('name', '')[:20]}")
+            if row: out.append(row); added += 1
+        seen.update(x['id'] for x in part)
+    save('naver_seen.json', sorted(seen)[-80000:])
+    print(f'  행사 {added}개 추가')
+    return out
