@@ -1,84 +1,107 @@
-"""공공데이터포털 표준데이터 2종을 인증키 없이 받아 events.json을 만든다.
-- 전국문화축제표준데이터 (15013104)
-- 전국공연행사정보표준데이터 (15013106)
-사용: python3 scripts/fetch_events.py events.json"""
-import json, os, re, sys, time, urllib.parse, urllib.request
-sys.path.insert(0, os.path.dirname(__file__))
-from theme import theme
+"""여러 출처에서 행사를 모아 중복을 합쳐 events.json 을 만든다.
 
-UA = {'User-Agent': 'Mozilla/5.0'}
-def get(url):
-    for i in range(8):
-        try:
-            return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180))
-        except Exception as e:
-            print('retry', i, e); time.sleep(6)
-    raise SystemExit('download failed: ' + url[:80])
+출처마다 scripts/src_*.py 하나. 키(GitHub Secrets)가 없거나 실패하면 그 출처는 지난번 결과(data/src_*.json)를 그대로 쓴다.
+  python3 scripts/fetch_events.py events.json            # 전부
+  python3 scripts/fetch_events.py events.json kopis tour  # 일부만 새로 받고 나머지는 저장된 것 사용
+"""
+import json, os, re, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import save, load, today
+import src_standard, src_kopis, src_tour, src_culture, src_instagram
 
-def download(pk):
-    h = get(f'https://www.data.go.kr/download/columList.json?pk={pk}&ext=JSON')
-    q = [('publicDataPk', pk), ('svcTableNm', h['tableVO']['svcTableNm']), ('perPage', '20000'), ('page', '1'),
-         ('totalCount', str(h['totalCount']))] + [('colNmList', c) for c in h['tableVO']['colNmList']]
-    return get('https://www.data.go.kr/download/standard.json?' + urllib.parse.urlencode(q))
+# 앞에 있을수록 정보가 정확하다고 보고, 중복을 합칠 때 그 값을 먼저 쓴다.
+SOURCES = {'tour': src_tour, 'standard': src_standard, 'kopis': src_kopis, 'culture': src_culture, 'instagram': src_instagram}
+LABEL = {'tour': '관광공사', 'standard': '공공데이터', 'kopis': 'KOPIS', 'culture': '문화포털', 'instagram': '인스타그램'}
 
-SIDO = ['서울특별시','부산광역시','대구광역시','인천광역시','광주광역시','대전광역시','울산광역시','세종특별자치시','경기도','강원특별자치도','충청북도','충청남도','전북특별자치도','전라남도','전남광주통합특별시','경상북도','경상남도','제주특별자치도']
-ALIAS = {'서울':'서울특별시','부산':'부산광역시','대구':'대구광역시','인천':'인천광역시','광주':'광주광역시','대전':'대전광역시','울산':'울산광역시','세종':'세종특별자치시','경기':'경기도','강원':'강원특별자치도','강원도':'강원특별자치도','충북':'충청북도','충남':'충청남도','전북':'전북특별자치도','전라북도':'전북특별자치도','전남':'전라남도','경북':'경상북도','경남':'경상남도','제주':'제주특별자치도','제주도':'제주특별자치도'}
-norm = lambda t: t if t in SIDO else ALIAS.get(t)
-SGG = re.compile('(시|군|구)$')
 
-def region(inst_nm, addr_str):
-    inst = (inst_nm or '').split(); addr = (addr_str or '').split()
-    sido = sgg = None
-    if inst and norm(inst[0]):
-        sido = norm(inst[0]); sgg = inst[1] if len(inst) > 1 and SGG.search(inst[1]) else None
-    if not sgg and addr and norm(addr[0]):
-        sido = sido or norm(addr[0])
-        if norm(addr[0]) == sido and len(addr) > 1 and SGG.search(addr[1]): sgg = addr[1]
-    if not sido:
-        for i, t in enumerate(inst):
-            if norm(t):
-                sido = norm(t); sgg = inst[i+1] if len(inst) > i+1 and SGG.search(inst[i+1]) else None; break
-    if sido == '세종특별자치시': sgg = None
-    return sido, sgg or ''
+def run_sources(only):
+    report = {}
+    for key, mod in SOURCES.items():
+        cache = f'src_{key}.json'
+        missing = [k for k in mod.NEEDS if not os.environ.get(k)]
+        if only and key not in only:
+            report[key] = '건너뜀(저장된 것 사용)'
+        elif missing:
+            report[key] = '키 없음: ' + ', '.join(missing)
+        else:
+            print(f'▶ {mod.NAME}')
+            t = time.time()
+            try:
+                rows = mod.fetch()
+                for r in rows: r['sr'] = key
+                save(cache, rows)
+                report[key] = f'{len(rows)}건 ({time.time() - t:.0f}초)'
+            except Exception as e:
+                report[key] = f'실패 → 지난 결과 사용: {str(e)[:160]}'
+        print(f'  {LABEL[key]}: {report[key]}')
+    return report
 
-KID_FEST = re.compile('어린이|아이|키즈|가족|유아|아동|동화|놀이|썰매|자녀|육아|패밀리|키드')
-KID_SHOW = re.compile('어린이|키즈|가족|유아|아동|동화|인형극|그림책|자녀|패밀리|키드|산타|체험|놀이|아기|베이비|방학')
-KID_AGE = re.compile('개월|유아|미취학|[3-6]세|36|48')
-s = lambda v: (v or '').strip()
 
-def main(out_path):
-    out, seen = [], set()
-    for x in download('15013104'):
-        addr = s(x.get('RDNMADR')) or s(x.get('LNMADR'))
-        sido, sgg = region(x.get('INSTT_NM'), addr)
-        key = (s(x['FSTVL_NM']), x['FSTVL_START_DATE'])
-        if not sido or key in seen: continue
-        seen.add(key)
-        nm, co = s(x['FSTVL_NM']), s(x.get('FSTVL_CO'))
-        out.append({'n': nm, 's': x['FSTVL_START_DATE'], 'e': x['FSTVL_END_DATE'], 'p': s(x.get('OPAR')), 'c': co[:300], 'a': addr,
-                    't': s(x.get('PHONE_NUMBER')), 'u': s(x.get('HOMEPAGE_URL')), 'o': s(x.get('MNNST_NM')), 'sd': sido, 'sg': sgg,
-                    'k': 1 if KID_FEST.search(nm + ' ' + co) else 0, 'r': x.get('REFERENCE_DATE', ''), 'th': theme(nm, co), 'ty': 'fest'})
-    cut = time.strftime('%Y-%m-%d', time.localtime(time.time() - 200 * 86400))
-    for x in download('15013106'):
-        if (x.get('EVENT_END_DATE') or x.get('EVENT_START_DATE') or '') < cut: continue
-        addr = s(x.get('RDNMADR')) or s(x.get('LNMADR'))
-        sido, sgg = region(None, addr)
-        if not sido: sido, sgg = region(x.get('INSTT_NM'), '')
-        key = (s(x['EVENT_NM']), x['EVENT_START_DATE'], s(x.get('OPAR')))
-        if not sido or key in seen: continue
-        seen.add(key)
-        nm, co, age = s(x['EVENT_NM']), s(x.get('EVENT_CO')), s(x.get('ENTNC_AGE'))
-        t1, t2 = s(x.get('EVENT_START_TIME')), s(x.get('EVENT_END_TIME'))
-        th = theme(nm, co)
-        out.append({'n': nm, 's': x['EVENT_START_DATE'], 'e': x.get('EVENT_END_DATE') or x['EVENT_START_DATE'], 'p': s(x.get('OPAR')), 'c': co[:300],
-                    'a': addr, 't': s(x.get('PHONE_NUMBER')), 'u': s(x.get('HOMEPAGE_URL')), 'o': s(x.get('INSTT_NM')), 'sd': sido, 'sg': sgg,
-                    'k': 1 if (KID_SHOW.search(nm + ' ' + co) or KID_AGE.search(age)) else 0, 'r': x.get('REFERENCE_DATE', ''),
-                    'th': th if th != 'etc' else 'music', 'ty': 'show', 'ag': age[:40],
-                    'fe': (s(x.get('ADMFEE')) or s(x.get('CHRGE_INFO')))[:60], 'tm': (t1 + ('~' + t2 if t2 else '')) if t1 else ''})
-    out.sort(key=lambda o: o['s'] or '')
+STRIP = re.compile(r'20\d\d년?|제\s*\d+\s*회|\d+(st|nd|rd|th)|[^0-9a-z가-힣]')
+nkey = lambda n: STRIP.sub('', (n or '').lower())
+
+
+def close(a, b):
+    """두 행사의 기간이 겹치거나 3일 안쪽으로 붙어 있으면 같은 행사로 본다."""
+    a1, a2, b1, b2 = a['s'], a['e'] or a['s'], b['s'], b['e'] or b['s']
+    if not (a1 and b1): return True
+    return a1 <= _plus(b2, 3) and b1 <= _plus(a2, 3)
+
+
+def _plus(d, n):
+    try: return time.strftime('%Y-%m-%d', time.localtime(time.mktime(time.strptime(d, '%Y-%m-%d')) + n * 86400))
+    except ValueError: return d
+
+
+def same(g, r):
+    if not close(g, r): return False
+    if r['sr'] in g['src']:  # 같은 출처 안에서는 장소까지 같아야 중복 (예: '토요 문화공연'이 도서관마다 따로 있음)
+        return nkey(g.get('p')) == nkey(r.get('p'))
+    if g.get('sg') and r.get('sg') and g['sg'] != r['sg']: return False
+    return True
+
+
+def merge(rows):
+    groups = {}
+    for r in rows:
+        k = (r.get('sd'), nkey(r.get('n')))
+        if not k[1]: continue
+        for g in groups.setdefault(k, []):
+            if same(g, r):
+                for f, v in r.items():  # 비어 있는 칸만 다른 출처 값으로 채운다
+                    if v not in ('', None, 0) and g.get(f) in ('', None, 0, 'etc'): g[f] = v
+                if r['sr'] not in g['src']: g['src'].append(r['sr'])
+                g['k'] = g['k'] or r.get('k', 0)
+                break
+        else:
+            g = dict(r); g['src'] = [r['sr']]
+            groups[k].append(g)
+    out = []
+    for gs in groups.values():
+        for g in gs:
+            g['sr'] = ','.join(g.pop('src'))
+            g.pop('id', None)
+            out.append({k: v for k, v in g.items() if v not in ('', None)})
+    return out
+
+
+def main(out_path, only):
+    report = run_sources(only)
+    rows = []
+    for key in SOURCES:  # 우선순위 순서
+        rows += [dict(r, sr=key) for r in load(f'src_{key}.json')]
+    n_raw = len(rows)
+    rows = [r for r in rows if r.get('s') and r.get('sd')]
+    out = merge(rows)
+    out.sort(key=lambda o: (o['s'], o['n']))
     with open(out_path, 'w', encoding='utf-8') as f:
         f.write('[\n' + ',\n'.join(json.dumps(o, ensure_ascii=False) for o in out) + '\n]\n')
-    print(len(out), 'events')
+    upcoming = sum(1 for o in out if (o.get('e') or o['s']) >= today())
+    print(f'합치기 전 {n_raw}건 → 중복 정리 후 {len(out)}건 (진행 중·예정 {upcoming}건)')
+    with open(os.path.join(os.path.dirname(out_path) or '.', 'sources.json'), 'w', encoding='utf-8') as f:
+        json.dump({'updated': time.strftime('%Y-%m-%d %H:%M'), 'total': len(out), 'upcoming': upcoming, 'sources': report},
+                  f, ensure_ascii=False, indent=1)
+
 
 if __name__ == '__main__':
-    main(sys.argv[1] if len(sys.argv) > 1 else 'events.json')
+    main(sys.argv[1] if len(sys.argv) > 1 else 'events.json', set(sys.argv[2:]))
