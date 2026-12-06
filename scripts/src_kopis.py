@@ -55,6 +55,15 @@ def facilities():
     return m
 
 
+def genre_theme(genre, kid):
+    """KOPIS 장르로 그림 테마를 정한다(제목 단어로 정하면 '쌀롱' → 음식처럼 엉뚱해져서)."""
+    if kid: return 'kids'
+    if '국악' in genre: return 'tradition'
+    if any(w in genre for w in ('음악', '뮤지컬', '클래식', '오페라')): return 'music'
+    if any(w in genre for w in ('연극', '무용', '서커스', '마술', '복합')): return 'art'
+    return None
+
+
 def fetch():
     fac = facilities()
     kids = set()
@@ -71,12 +80,12 @@ def fetch():
                 sido = norm(x.get('area')) or region(None, x.get('area'))[0]
                 if not sido: continue
                 nm, genre, place = s(x.get('prfnm')), s(x.get('genrenm')), s(x.get('fcltynm'))
-                th = theme(nm, genre)
+                th = genre_theme(genre, pid in kids) or theme(nm, genre)
                 out.append({'n': nm, 's': ymd(x.get('prfpdfrom')), 'e': ymd(x.get('prfpdto')) or ymd(x.get('prfpdfrom')),
                             'p': place, 'c': genre + (' · 오픈런' if s(x.get('openrun')) == 'Y' else ''), 'a': '', 't': '',
                             'u': f'https://www.kopis.or.kr/por/db/pblprfr/pblprfrView.do?menuId=MNU_00020&mt20Id={pid}',
                             'o': 'KOPIS', 'sd': sido, 'sg': fac.get((sido, FAC(place)), ''),
                             'k': 1 if (pid in kids or KID.search(nm) or '아동' in genre) else 0,
                             'im': s(x.get('poster')).replace('http://', 'https://'),
-                            'th': th if th != 'etc' else ('kids' if pid in kids else 'music'), 'ty': ty, 'id': 'kopis:' + pid})
+                            'th': th if th != 'etc' else 'music', 'ty': ty, 'id': 'kopis:' + pid})
     return out
