@@ -127,6 +127,25 @@ select:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible
 
 footer { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 4px; }
 footer a { color: inherit; }
+
+.picks { background: var(--surface); border: 2px solid var(--sign); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+.picks-head { display: grid; gap: 2px; }
+.picks-head h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1.25; }
+.picks-head p { margin: 0; color: var(--muted); font-size: 13px; }
+.pk-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.pk { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: start; background: var(--bg); }
+.pk .thumb { border-radius: 8px; }
+.pk .thumb svg { width: 60%; height: 60%; }
+.pk h3 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.pk .meta { font-size: 12px; }
+.why { display: flex; flex-wrap: wrap; gap: 4px; }
+.why span { font-size: 11px; font-weight: 700; border-radius: 5px; padding: 0 6px; background: var(--sign); color: var(--sign-ink); }
+.why span.near { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+.pk-act { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; align-items: center; }
+.pk-act a { color: var(--accent); font-weight: 500; }
+.pk-act button { font: inherit; font-size: 12px; background: none; border: none; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.picks-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.picks-foot .note { font-size: 12px; color: var(--muted); }
 @media (max-width: 460px) {
   .ev { grid-template-columns: 84px 1fr; gap: 12px; padding: 10px; }
   .thumb .when { font-size: 13px; }
@@ -140,7 +159,7 @@ footer a { color: inherit; }
   <header>
     <span class="eyebrow"><span class="dot" aria-hidden="true"></span>전국 시·군·구 공식 데이터</span>
     <h1>우리동네 행사·혜택</h1>
-    <p class="lede">지역을 고르면 그 동네 축제와 공연·체험 행사를 날짜순으로 보여드려요. 이번 주말에 아이랑 갈 곳만 골라 볼 수도 있어요.</p>
+    <p class="lede">지역을 고르면 이번 주말 아이랑 갈 곳을 골라 드리고, 그 동네 축제와 공연·체험 행사를 날짜순으로 보여드려요.</p>
   </header>
 
   <section class="picker" aria-label="지역과 조건">
@@ -172,6 +191,7 @@ footer a { color: inherit; }
   </div>
 
   <section id="panel-events" role="tabpanel" aria-labelledby="tab-events" style="display:grid;gap:14px">
+    <section class="picks" id="picks" aria-labelledby="picksTitle" hidden></section>
     <div class="summary" id="summary"></div>
     <ul class="list" id="list"></ul>
     <button class="more" id="more" hidden>더 보기</button>
@@ -200,6 +220,7 @@ footer a { color: inherit; }
   </footer>
 </div>
 
+<script src="picks.js"></script>
 <script>
 (function () {
   const SIDO_ORDER = ['서울특별시','부산광역시','대구광역시','인천광역시','광주광역시','대전광역시','울산광역시','세종특별자치시','경기도','강원특별자치도','충청북도','충청남도','전북특별자치도','전라남도','전남광주통합특별시','경상북도','경상남도','제주특별자치도'];
@@ -325,8 +346,50 @@ footer a { color: inherit; }
     });
   }
 
+  // ── 이번 주말 아이랑 갈 곳 추천 (picks.js) ──
+  const HIDE_KEY = 'ourtown_hidden';
+  const hiddenSet = () => { try { return new Set(JSON.parse(localStorage.getItem(HIDE_KEY) || '[]')); } catch (e) { return new Set(); } };
+  const hideOne = (k) => { const h = hiddenSet(); h.add(k); try { localStorage.setItem(HIDE_KEY, JSON.stringify([...h].slice(-300))); } catch (e) {} };
+  const unent = (t) => String(t || '').replace(/&(#39|quot|amp|lt|gt);/g, (m, c) => ({ '#39': "'", quot: '"', amp: '&', lt: '<', gt: '>' }[c]));
+  let PLACES = [];
+  function renderPicks() {
+    const box = $('picks');
+    if (state.tab !== 'events' || state.q.trim() || state.month || typeof pickWeekend !== 'function') { box.hidden = true; return; }
+    box.hidden = false;
+    const wk = weekendOf(today);
+    const when = +wk.from === +wk.sun ? `오늘(${fmt(wk.sun)})` : `${fmt(wk.sat)}~${wk.sun.getDate()}`;
+    if (!state.sido) {
+      box.innerHTML = `<div class="picks-head"><h2 id="picksTitle">이번 주말 아이랑 갈 곳</h2><p>위에서 지역을 고르면 그 동네에서 이번 주말(${when})에만 열리는 공연·체험·축제를 골라 드려요.</p></div>`;
+      return;
+    }
+    const hidden = hiddenSet();
+    const r = pickWeekend(data, { sido: state.sido, sgg: state.sgg, today, hidden, places: PLACES, n: 8 });
+    const name = state.sgg ? `${SHORT[state.sido] || state.sido} ${state.sgg}` : (SHORT[state.sido] || state.sido);
+    const items = r.picks.map((p) => {
+      const ev = p.ev, th = ART[ev.th] ? ev.th : 'etc', art = ART[th];
+      const s = toDate(ev.s), e = toDate(ev.e) || s;
+      const range = +e === +s ? fmt(s) : `${fmt(s)}~${fmt(e)}`;
+      const where = [ev.sg, ev.p].filter(Boolean).join(' · ');
+      const link = ev.u ? (/^https?:\/\//.test(ev.u) ? ev.u : 'http://' + ev.u) : `https://search.naver.com/search.naver?query=${encodeURIComponent(name + ' ' + unent(ev.n))}`;
+      const why = [`<span>${esc(p.label)}</span>`].concat(p.why.slice(0, 3).map((w) => `<span>${esc(w)}</span>`));
+      if (p.near) why.push(`<span class="near">${esc(ev.sg || '같은 시·도')}</span>`);
+      return `<li class="pk"><div class="thumb" style="--c1:var(--th-${th});--c2:var(--th-${th}2)" role="img" aria-label="${art[0]}"><svg viewBox="0 0 64 64" aria-hidden="true">${art[1]}</svg>${ev.im ? `<img src="${esc(ev.im)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>
+        <div class="body"><div class="why">${why.join('')}</div><h3>${esc(unent(ev.n))}</h3>
+        <div class="meta">${esc(range)}${where ? ' · ' + esc(unent(where)) : ''}</div>
+        <div class="pk-act"><a href="${esc(link)}" target="_blank" rel="noopener">${ev.u ? '자세히' : '검색해 보기'}</a><button type="button" data-hide="${esc(pickKey(ev))}">다녀왔어요·관심 없어요</button></div></div></li>`;
+    }).join('');
+    box.innerHTML = `<div class="picks-head"><h2 id="picksTitle">이번 주말(${when}) ${esc(name)} 아이랑 갈 곳</h2>
+      <p>고정 명소 말고, 이번 주말에 열리는 행사 중 아이랑 가기 좋은 곳을 골랐어요. 행사 정보는 매일 아침 새로 모아요.</p></div>
+      ${items ? `<ul class="pk-list">${items}</ul>` : `<p style="margin:0">이번 주말 ${esc(name)}에서 찾은 아이 행사가 아직 없어요. 시·도 전체로 넓혀 보세요.</p>`}
+      <div class="picks-foot"><button class="btn" type="button" id="pkAll">이번 주말 아이 행사 전부 보기</button>${hidden.size ? `<button class="more" type="button" id="pkReset">숨긴 곳 다시 보기 (${hidden.size})</button>` : ''}<span class="note">다녀온 곳을 숨기면 다음 추천이 올라와요.</span></div>`;
+    box.querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => { hideOne(b.dataset.hide); renderPicks(); });
+    $('pkAll').onclick = () => { state.kid = true; $('kid').setAttribute('aria-pressed', 'true'); setRange('weekend'); $('summary').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const rs = $('pkReset'); if (rs) rs.onclick = () => { try { localStorage.removeItem(HIDE_KEY); } catch (e) {} renderPicks(); };
+  }
+
   function render() {
     renderTabs();
+    renderPicks();
     const rows = filtered();
     const rangeLabel = { weekend: '이번 주말', week: '이번 주', upcoming: '진행 중이거나 다가오는', year: `${today.getFullYear()}년`, all: '지난 행사까지 포함한' }[state.range];
     const typeLabel = { '': '행사', fest: '축제', show: '공연·체험' }[state.type];
@@ -375,6 +438,7 @@ footer a { color: inherit; }
     $('tab-benefits').setAttribute('aria-selected', String(t === 'benefits'));
     $('panel-events').hidden = t !== 'events';
     $('panel-benefits').hidden = t !== 'benefits';
+    renderPicks();
   }
 
   $('sido').onchange = (e) => { state.sido = e.target.value; state.sgg = ''; state.shown = PAGE; fillSgg(); render(); };
@@ -390,6 +454,7 @@ footer a { color: inherit; }
   $('summary').innerHTML = '<span>행사 정보를 불러오는 중이에요…</span>';
   fetch('events.json').then((r) => r.json()).then((rows) => {
     data = rows;
+    PLACES = [...new Set(rows.flatMap((r) => [r.sd, r.sg]).filter(Boolean).map((x) => x.replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구)$/, '')))].filter((x) => x.length >= 2);
     const saved = store.get();
     if (saved.sido) state.sido = saved.sido;
     if (saved.sgg) state.sgg = saved.sgg;
