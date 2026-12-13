@@ -1,0 +1,30 @@
+name: 매주 갈 수 있는 곳 갱신
+on:
+  schedule:
+    - cron: "0 20 * * 0"   # 매주 월요일 오전 5시 (한국 시간)
+  workflow_dispatch:
+  push:   # 장소 수집 코드를 고친 작업 브랜치에서 바로 확인
+    branches: ['claude/**']
+    paths: ['scripts/fetch_places.py', '.github/workflows/update-places.yml']
+permissions:
+  contents: write
+concurrency: update-events
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 갈 수 있는 곳 모으기
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 scripts/fetch_places.py --force
+      - name: 바뀐 내용이 있으면 저장
+        run: |
+          git config user.name "events-bot"
+          git config user.email "events-bot@users.noreply.github.com"
+          git add places/ data/
+          git diff --cached --quiet || (git commit -m "갈 수 있는 곳 갱신" && git pull --rebase -q && git push)
