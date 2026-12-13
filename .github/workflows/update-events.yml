@@ -32,13 +32,9 @@ jobs:
           NAVER_MAX_DOCS: ${{ vars.NAVER_MAX_DOCS }}
           KAKAO_MAX_DOCS: ${{ vars.KAKAO_MAX_DOCS }}
         run: python3 scripts/fetch_events.py events.json
-      - name: 갈 수 있는 곳 모으기 (7일에 한 번)
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 scripts/fetch_places.py
       - name: 바뀐 내용이 있으면 저장
         run: |
           git config user.name "events-bot"
           git config user.email "events-bot@users.noreply.github.com"
-          git add events.json sources.json data/ places/
+          git add events.json sources.json data/
           git diff --cached --quiet || (git commit -m "행사 데이터 갱신" && git push)
