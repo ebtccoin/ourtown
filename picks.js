@@ -9,7 +9,6 @@
   const KID_AGE = /전체|전연령|모든 ?연령|제한 ?없|누구나|개월|유아|미취학|[3-8]세|초등/;
   const NOISE = /할인|세일|특가|후기|리뷰|학술|대학교|하나로마트|마트점|폰|휴대폰|코스트코|분양|채용|모집 ?공고|설명회|세미나|포럼|총회|워크숍|째 ?주|가볼만한|모음|총정리|추천|일정 ?정리|^\d|\d{2} \d{2}|부동산|입시|학원|오픈 ?이벤트|사은품|경품|무료 ?(전시|체험|행사|공연)$|가볼 ?만한|가볼 ?곳|갈 ?곳|놀거리|데이트/;
   const GENERIC = /^(20\d\d\s*년?\s*)?(연말|겨울|여름|봄|가을|크리스마스|성탄|어린이날|주말)?\s*(감성 ?가득한\s*)?(실내|야외|어린이|아이|가족|키즈)?\s*(행사|축제|체험|빛축제|마켓|공연|전시|놀이)$/;
-  const FREE = /무료|무료입장|0원/;
   const DAY = 86400000;
 
   const d = (s) => { const [y, m, dd] = String(s || '').split('-').map(Number); return y ? new Date(y, (m || 1) - 1, dd || 1) : null; };
@@ -98,7 +97,7 @@
     else if (len > 60) { sc -= 2; why.push('주말 언제 가도 OK'); }
 
     if (ev.blogs > 1) { sc += Math.min(4, ev.blogs - 1); why.push(`블로그 ${ev.blogs}곳 소개`); }
-    if (FREE.test(`${ev.fe || ''} ${ev.n} ${ev.c || ''}`)) { sc += 1; why.push('무료'); }
+    if (/^(무료|0원?)$/.test((ev.fe || '').trim()) || /무료/.test(`${ev.n} ${ev.c || ''}`)) { sc += 1; why.push('무료'); }
     if (ev.im) sc += 1;
     if (ev.p) sc += 1;
     if (String(ev.sr).includes(',')) sc += 1;
@@ -153,7 +152,26 @@
   }
   const pickKey = (ev) => `${ev.sd}|${ev.n}|${ev.s}`;
 
-  const api = { pickWeekend, pickKey, weekendOf };
+  // 늘 열려 있는 장소 중 이번 주에 가 볼 곳: 주마다 다른 순서(주 번호로 섞기), 종류는 섞고, 사진 있는 곳 먼저.
+  function weekNo(t) { const d0 = new Date(t); d0.setHours(0, 0, 0, 0); return Math.floor((d0 - new Date(2026, 0, 5)) / (7 * DAY)); }
+  function rand(seed) { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; }; }
+  const PLACE_PRI = { '테마파크': 3, '박물관': 3, '농어촌 체험': 3, '체험': 3, '전통 체험': 2, '레저·놀이': 3, '수목원': 2, '자연·생태': 2, '어린이도서관': 2,
+    '공원': 1, '휴양림': 2, '바다': 1, '전시관': 2, '미술관': 1, '관광지': 1, '견학': 2, '유람선': 2, '민속마을': 2, '캠핑장': 1, '도서관': 0 };
+  function pickPlaces(places, opts) {
+    opts = opts || {};
+    const hidden = opts.hidden || new Set(), n = opts.n || 4;
+    const r = rand(weekNo(opts.today || new Date()) * 7919 + (opts.sgg || opts.sido || '').length * 31);
+    const pool = places.filter((p) => !hidden.has(placeKey(p)) && (!opts.sgg || p.sg === opts.sgg || !p.sg))
+      .map((p) => ({ p, sc: (PLACE_PRI[p.k] || 1) + (p.im ? 2 : 0) + (p.c ? 0.5 : 0) + r() * 4 }))
+      .sort((a, b) => b.sc - a.sc);
+    const out = [], kinds = {};
+    for (const x of pool) { if (out.length >= n) break; if (kinds[x.p.k]) continue; kinds[x.p.k] = 1; out.push(x.p); }
+    for (const x of pool) { if (out.length >= n) break; if (!out.includes(x.p)) out.push(x.p); }
+    return out;
+  }
+  const placeKey = (p) => `place|${p.sd}|${p.n}`;
+
+  const api = { pickWeekend, pickKey, weekendOf, pickPlaces, placeKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : this);

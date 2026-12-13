@@ -144,6 +144,8 @@ footer a { color: inherit; }
 .pk-act { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; align-items: center; }
 .pk-act a { color: var(--accent); font-weight: 500; }
 .pk-act button { font: inherit; font-size: 12px; background: none; border: none; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.picks h2.sub { font-size: 20px; margin-top: 6px; }
+.pk .kind { font-size: 11px; font-weight: 700; border-radius: 5px; padding: 0 6px; background: var(--accent); color: var(--accent-ink); }
 .picks-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .picks-foot .note { font-size: 12px; color: var(--muted); }
 @media (max-width: 460px) {
@@ -187,6 +189,7 @@ footer a { color: inherit; }
 
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tab-events" aria-selected="true" aria-controls="panel-events">행사·축제</button>
+    <button class="tab" role="tab" id="tab-places" aria-selected="false" aria-controls="panel-places">가볼 곳</button>
     <button class="tab" role="tab" id="tab-benefits" aria-selected="false" aria-controls="panel-benefits">혜택·지원금</button>
   </div>
 
@@ -196,6 +199,13 @@ footer a { color: inherit; }
     <ul class="list" id="list"></ul>
     <button class="more" id="more" hidden>더 보기</button>
     <div class="empty" id="empty" hidden></div>
+  </section>
+
+  <section id="panel-places" role="tabpanel" aria-labelledby="tab-places" style="display:grid;gap:14px" hidden>
+    <div class="summary" id="plSummary"></div>
+    <div class="chips" id="plKinds" role="group" aria-label="장소 종류"></div>
+    <ul class="pk-list" id="plList"></ul>
+    <button class="more" id="plMore" hidden>더 보기</button>
   </section>
 
   <section id="panel-benefits" role="tabpanel" aria-labelledby="tab-benefits" class="benefit" hidden>
@@ -352,6 +362,46 @@ footer a { color: inherit; }
   const hideOne = (k) => { const h = hiddenSet(); h.add(k); try { localStorage.setItem(HIDE_KEY, JSON.stringify([...h].slice(-300))); } catch (e) {} };
   const unent = (t) => String(t || '').replace(/&(#39|quot|amp|lt|gt);/g, (m, c) => ({ '#39': "'", quot: '"', amp: '&', lt: '<', gt: '>' }[c]));
   let PLACES = [];
+  const placeCache = {};
+  function placesOf(sd) {  // 시·도별 장소 파일을 처음 고를 때 한 번만 받는다
+    if (!sd) return [];
+    if (placeCache[sd]) return Array.isArray(placeCache[sd]) ? placeCache[sd] : [];
+    placeCache[sd] = 'loading';
+    fetch('places/' + encodeURIComponent(sd) + '.json').then((r) => r.ok ? r.json() : []).then((rows) => { placeCache[sd] = rows; render(); if (state.tab === 'places') renderPlaces(); })
+      .catch(() => { placeCache[sd] = []; });
+    return [];
+  }
+  const KIND_ART = { '박물관': 'art', '미술관': 'art', '전시관': 'art', '기념관': 'tradition', '공원': 'flower', '수목원': 'flower', '자연·생태': 'flower', '휴양림': 'flower',
+    '바다': 'water', '호수': 'water', '계곡': 'water', '유람선': 'water', '테마파크': 'kids', '레저·놀이': 'sport', '농어촌 체험': 'food', '체험': 'kids', '전통 체험': 'tradition',
+    '민속마을': 'tradition', '역사 유적': 'tradition', '도서관': 'art', '어린이도서관': 'kids', '캠핑장': 'winter', '관광지': 'sun', '견학': 'etc' };
+  function placeCard(pl) {
+    const th = KIND_ART[pl.k] || 'etc', art = ART[th];
+    const link = pl.u ? (/^https?:\/\//.test(pl.u) ? pl.u : 'http://' + pl.u) : `https://map.naver.com/p/search/${encodeURIComponent(pl.n + ' ' + (pl.sg || ''))}`;
+    const facts = [pl.fe && `요금 ${pl.fe}`, pl.hr && `시간 ${pl.hr}`, pl.cl && `휴무 ${pl.cl}`].filter(Boolean).join(' · ');
+    return `<li class="pk"><div class="thumb" style="--c1:var(--th-${th});--c2:var(--th-${th}2)" role="img" aria-label="${esc(pl.k)}"><svg viewBox="0 0 64 64" aria-hidden="true">${art[1]}</svg>${pl.im ? `<img src="${esc(pl.im)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>
+      <div class="body"><div class="why"><span class="kind">${esc(pl.k)}</span></div><h3>${esc(pl.n)}</h3>
+      <div class="meta">${esc([pl.sg, (pl.a || '').split(' ').slice(2, 5).join(' ')].filter(Boolean).join(' · '))}</div>
+      ${pl.c ? `<div class="meta">${esc(pl.c.length > 70 ? pl.c.slice(0, 70) + '…' : pl.c)}</div>` : ''}${facts ? `<div class="meta">${esc(facts)}</div>` : ''}
+      <div class="pk-act"><a href="${esc(link)}" target="_blank" rel="noopener">${pl.u ? '홈페이지' : '지도에서 보기'}</a><button type="button" data-hide="${esc(placeKey(pl))}">다녀왔어요·관심 없어요</button></div></div></li>`;
+  }
+  const plState = { kind: '', shown: 40 };
+  function renderPlaces() {
+    const all = placesOf(state.sido);
+    if (!state.sido) { $('plSummary').innerHTML = '<span>위에서 시·도를 고르면 그 지역에서 아이랑 갈 수 있는 박물관·공원·체험마을·도서관 등을 보여드려요.</span>'; $('plKinds').innerHTML = ''; $('plList').innerHTML = ''; $('plMore').hidden = true; return; }
+    const hidden = hiddenSet();
+    const base = all.filter((p) => !state.sgg || p.sg === state.sgg).filter((p) => !hidden.has(placeKey(p)));
+    const cnt = {}; base.forEach((p) => { cnt[p.k] = (cnt[p.k] || 0) + 1; });
+    if (plState.kind && !cnt[plState.kind]) plState.kind = '';
+    $('plKinds').innerHTML = `<button class="chip" data-kind="" aria-pressed="${!plState.kind}">전체<small>${base.length}</small></button>` +
+      Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map((k) => `<button class="chip" data-kind="${esc(k)}" aria-pressed="${plState.kind === k}">${esc(k)}<small>${cnt[k]}</small></button>`).join('');
+    $('plKinds').querySelectorAll('[data-kind]').forEach((b) => b.onclick = () => { plState.kind = b.dataset.kind; plState.shown = 40; renderPlaces(); });
+    const rows = base.filter((p) => !plState.kind || p.k === plState.kind);
+    $('plSummary').innerHTML = all.length || placeCache[state.sido] !== 'loading' ? `<strong>${rows.length.toLocaleString()}</strong><span>${esc(regionName())}에서 아이랑 갈 수 있는 곳 (늘 열려 있는 장소)</span>` : '<span>불러오는 중이에요…</span>';
+    $('plList').innerHTML = rows.slice(0, plState.shown).map(placeCard).join('');
+    $('plList').querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => { hideOne(b.dataset.hide); renderPlaces(); });
+    $('plMore').hidden = rows.length <= plState.shown;
+    $('plMore').textContent = `더 보기 (${(rows.length - plState.shown).toLocaleString()}곳 남음)`;
+  }
   function renderPicks() {
     const box = $('picks');
     if (state.tab !== 'events' || state.q.trim() || state.month || typeof pickWeekend !== 'function') { box.hidden = true; return; }
@@ -364,6 +414,7 @@ footer a { color: inherit; }
     }
     const hidden = hiddenSet();
     const r = pickWeekend(data, { sido: state.sido, sgg: state.sgg, today, hidden, places: PLACES, n: 8 });
+    const pls = pickPlaces(placesOf(state.sido), { sido: state.sido, sgg: state.sgg, today, hidden, n: 4 });
     const name = state.sgg ? `${SHORT[state.sido] || state.sido} ${state.sgg}` : (SHORT[state.sido] || state.sido);
     const items = r.picks.map((p) => {
       const ev = p.ev, th = ART[ev.th] ? ev.th : 'etc', art = ART[th];
@@ -381,7 +432,10 @@ footer a { color: inherit; }
     box.innerHTML = `<div class="picks-head"><h2 id="picksTitle">이번 주말(${when}) ${esc(name)} 아이랑 갈 곳</h2>
       <p>고정 명소 말고, 이번 주말에 열리는 행사 중 아이랑 가기 좋은 곳을 골랐어요. 행사 정보는 매일 아침 새로 모아요.</p></div>
       ${items ? `<ul class="pk-list">${items}</ul>` : `<p style="margin:0">이번 주말 ${esc(name)}에서 찾은 아이 행사가 아직 없어요. 시·도 전체로 넓혀 보세요.</p>`}
-      <div class="picks-foot"><button class="btn" type="button" id="pkAll">이번 주말 아이 행사 전부 보기</button>${hidden.size ? `<button class="more" type="button" id="pkReset">숨긴 곳 다시 보기 (${hidden.size})</button>` : ''}<span class="note">다녀온 곳을 숨기면 다음 추천이 올라와요.</span></div>`;
+      <div class="picks-foot"><button class="btn" type="button" id="pkAll">이번 주말 아이 행사 전부 보기</button>${hidden.size ? `<button class="more" type="button" id="pkReset">숨긴 곳 다시 보기 (${hidden.size})</button>` : ''}<span class="note">다녀온 곳을 숨기면 다음 추천이 올라와요.</span></div>
+      ${pls.length ? `<div class="picks-head"><h2 class="sub">이번 주 새로 가볼 곳</h2><p>늘 열려 있는 곳 중에서 매주 다른 곳을 골라 드려요.</p></div><ul class="pk-list">${pls.map(placeCard).join('')}</ul>
+      <div class="picks-foot"><button class="more" type="button" id="pkPlaces">${esc(name)} 가볼 곳 전체 보기</button></div>` : ''}`;
+    const pp = $('pkPlaces'); if (pp) pp.onclick = () => { setTab('places'); $('tab-places').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     box.querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => { hideOne(b.dataset.hide); renderPicks(); });
     $('pkAll').onclick = () => { state.kid = true; $('kid').setAttribute('aria-pressed', 'true'); setRange('weekend'); $('summary').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     const rs = $('pkReset'); if (rs) rs.onclick = () => { try { localStorage.removeItem(HIDE_KEY); } catch (e) {} renderPicks(); };
@@ -390,6 +444,7 @@ footer a { color: inherit; }
   function render() {
     renderTabs();
     renderPicks();
+    if (state.tab === 'places') renderPlaces();
     const rows = filtered();
     const rangeLabel = { weekend: '이번 주말', week: '이번 주', upcoming: '진행 중이거나 다가오는', year: `${today.getFullYear()}년`, all: '지난 행사까지 포함한' }[state.range];
     const typeLabel = { '': '행사', fest: '축제', show: '공연·체험' }[state.type];
@@ -436,6 +491,9 @@ footer a { color: inherit; }
     state.tab = t;
     $('tab-events').setAttribute('aria-selected', String(t === 'events'));
     $('tab-benefits').setAttribute('aria-selected', String(t === 'benefits'));
+    $('tab-places').setAttribute('aria-selected', String(t === 'places'));
+    $('panel-places').hidden = t !== 'places';
+    if (t === 'places') renderPlaces();
     $('panel-events').hidden = t !== 'events';
     $('panel-benefits').hidden = t !== 'benefits';
     renderPicks();
@@ -450,6 +508,8 @@ footer a { color: inherit; }
   $('more').onclick = () => { state.shown += PAGE; render(); };
   $('tab-events').onclick = () => setTab('events');
   $('tab-benefits').onclick = () => setTab('benefits');
+  $('tab-places').onclick = () => setTab('places');
+  $('plMore').onclick = () => { plState.shown += 40; renderPlaces(); };
 
   $('summary').innerHTML = '<span>행사 정보를 불러오는 중이에요…</span>';
   fetch('events.json').then((r) => r.json()).then((rows) => {
