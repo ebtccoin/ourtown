@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: "0 20 * * 0"   # 매주 월요일 오전 5시 (한국 시간)
   workflow_dispatch:
+  push:   # 장소 수집 코드를 고친 작업 브랜치에서 바로 확인
+    branches: ['claude/**']
+    paths: ['scripts/fetch_places.py', '.github/workflows/update-places.yml']
 permissions:
   contents: write
 concurrency: update-events
