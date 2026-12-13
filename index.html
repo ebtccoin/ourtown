@@ -373,7 +373,7 @@ footer a { color: inherit; }
   }
   const KIND_ART = { '박물관': 'art', '미술관': 'art', '전시관': 'art', '기념관': 'tradition', '공원': 'flower', '수목원': 'flower', '자연·생태': 'flower', '휴양림': 'flower',
     '바다': 'water', '호수': 'water', '계곡': 'water', '유람선': 'water', '테마파크': 'kids', '레저·놀이': 'sport', '농어촌 체험': 'food', '체험': 'kids', '전통 체험': 'tradition',
-    '민속마을': 'tradition', '역사 유적': 'tradition', '도서관': 'art', '어린이도서관': 'kids', '캠핑장': 'winter', '관광지': 'sun', '견학': 'etc' };
+    '민속마을': 'tradition', '역사 유적': 'tradition', '과학관': 'kids', '동물·농장': 'food', '전망·케이블카': 'sun', '공연장': 'music', '문화시설': 'art', '도서관': 'art', '어린이도서관': 'kids', '캠핑장': 'winter', '관광지': 'sun', '견학': 'etc' };
   function placeCard(pl) {
     const th = KIND_ART[pl.k] || 'etc', art = ART[th];
     const link = pl.u ? (/^https?:\/\//.test(pl.u) ? pl.u : 'http://' + pl.u) : `https://map.naver.com/p/search/${encodeURIComponent(pl.n + ' ' + (pl.sg || ''))}`;

@@ -27,6 +27,25 @@ CAT = {
     'A02060100': '박물관', 'A02060200': '기념관', 'A02060300': '전시관', 'A02060500': '미술관', 'A02060600': '공연장',
     'A02060900': '도서관', 'A02061100': '전통 체험', 'A02061000': '서점',
 }
+# 새 TourAPI(KorService2)는 cat3 가 비어 있는 경우가 많아서, 이름으로 종류를 짐작한다(위에서부터 먼저 맞는 것).
+NAME_KIND = [(k, re.compile(p)) for k, p in [
+    ('어린이도서관', '어린이.*(도서관|독서)'), ('도서관', '도서관'), ('과학관', '과학관|천문|우주|수학문화관|과학'), ('박물관', '박물관|뮤지엄|역사관|기념관|전시관|문학관|홍보관'),
+    ('미술관', '미술관|갤러리|아트'), ('체험', '체험|키즈|놀이|공방|만들기|카페|공장'), ('공연장', '예술회관|문화의전당|아트홀|공연장|극장|문화회관|홀$'),
+    ('동물·농장', '동물원|목장|농장|아쿠아|수족관|생태관|곤충|버드|새'), ('테마파크', '테마|랜드|월드|파크|유원지|어드벤처'),
+    ('수목원', '수목원|식물원|정원'), ('공원', '공원'), ('자연·생태', '숲|휴양림|생태|습지|갈대|자연'),
+    ('바다', '해수욕장|해변|바다|등대|해안|포구|항$|섬$|몽돌'), ('계곡', '계곡|폭포|호수|저수지|강$|천$'),
+    ('전망·케이블카', '전망|타워|케이블카|출렁다리|스카이|모노레일|레일바이크|루지'), ('민속마을', '민속|옹기|한옥|마을'),
+    ('역사 유적', '성$|읍성|궁|향교|유적|서원|고분|암각화|왕릉'), ('문화시설', '문화원|문화센터|문화공간|복합문화|문화창고|센터'),
+]]
+SKIP_NAME = re.compile('(사|암|묘|비|재|정|각|당|단|총|탑|굴)$|주식회사|㈜|\\(주\\)|식당|맛집|펜션|모텔')
+
+
+def kind_by_name(nm):
+    for k, rx in NAME_KIND:
+        if rx.search(nm): return k
+    return ''
+
+
 LEPORTS = re.compile('썰매|스케이트|빙상|키즈|카트|승마|짚|체험|레일바이크|루지|케이블카|아쿠아|워터|수영|캠핑|낚시|트램폴린|클라이밍|볼링|놀이|모노레일|요트|카약|패러|번지')
 NOT_KID = re.compile('카지노|골프|성인|나이트|클럽|사격|경마|경륜|경정|사우나|찜질|모텔|호텔|리조트$|성당|교회|묘|납골|추모')
 
@@ -48,14 +67,16 @@ def tour(key):
                 if ct == '28':
                     if not LEPORTS.search(nm): continue
                     kind = '레저·놀이'
-                if not kind and ct == '14': kind = '문화시설'
+                if not kind and not c3:  # 분류가 비어 있으면 이름으로
+                    if SKIP_NAME.search(nm): continue
+                    kind = kind_by_name(nm) or ('관광지' if ct == '12' else '')
                 if not kind: continue
                 addr = (s(x.get('addr1')) + ' ' + s(x.get('addr2'))).strip()
                 sido, sgg = region(None, addr)
                 if not sido: continue
                 out.append({'n': nm, 'k': kind, 'sd': sido, 'sg': clean_sgg(sido, sgg), 'a': addr, 't': s(x.get('tel')),
                             'im': (s(x.get('firstimage')) or s(x.get('firstimage2'))).replace('http://', 'https://'),
-                            'id': 'tour:' + s(x.get('contentid')), 'sr': 'tour'})
+                            'id': 'tour:' + s(x.get('contentid')), 'sr': 'tour', 'cat': c3 or s(x.get('lclsSystm3'))})
             total = int(body.get('totalCount') or 0)
             print(f'  TourAPI 종류 {ct}: {page * 1000 if page * 1000 < total else total}/{total}')
             if page * 1000 >= total or not items: break
@@ -158,7 +179,7 @@ def main(force=False):
     os.makedirs(OUT, exist_ok=True)
     per = {}
     for r in out:
-        r.pop('id', None)
+        r.pop('id', None); r.pop('cat', None)
         per.setdefault(r['sd'], []).append(r)
     for sd, rs in per.items():
         rs.sort(key=lambda r: (not r.get('im'), r['k'], r['n']))
