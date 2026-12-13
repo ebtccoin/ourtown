@@ -171,7 +171,7 @@
   }
   const placeKey = (p) => `place|${p.sd}|${p.n}`;
 
-  const api = { pickWeekend, pickKey, weekendOf, pickPlaces, placeKey };
+  const api = { pickWeekend, pickKey, weekendOf, pickPlaces, placeKey, PLACE_PRI };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : this);

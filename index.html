@@ -395,7 +395,8 @@ footer a { color: inherit; }
     $('plKinds').innerHTML = `<button class="chip" data-kind="" aria-pressed="${!plState.kind}">전체<small>${base.length}</small></button>` +
       Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map((k) => `<button class="chip" data-kind="${esc(k)}" aria-pressed="${plState.kind === k}">${esc(k)}<small>${cnt[k]}</small></button>`).join('');
     $('plKinds').querySelectorAll('[data-kind]').forEach((b) => b.onclick = () => { plState.kind = b.dataset.kind; plState.shown = 40; renderPlaces(); });
-    const rows = base.filter((p) => !plState.kind || p.k === plState.kind);
+    const pri = (p) => (PLACE_PRI[p.k] || 1) * 2 + (p.im ? 1 : 0);  // 아이랑 가기 좋은 종류·사진 있는 곳 먼저
+    const rows = base.filter((p) => !plState.kind || p.k === plState.kind).sort((a, b) => pri(b) - pri(a));
     $('plSummary').innerHTML = all.length || placeCache[state.sido] !== 'loading' ? `<strong>${rows.length.toLocaleString()}</strong><span>${esc(regionName())}에서 아이랑 갈 수 있는 곳 (늘 열려 있는 장소)</span>` : '<span>불러오는 중이에요…</span>';
     $('plList').innerHTML = rows.slice(0, plState.shown).map(placeCard).join('');
     $('plList').querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => { hideOne(b.dataset.hide); renderPlaces(); });
