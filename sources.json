@@ -1,15 +1,15 @@
 {
- "updated": "2026-12-13 17:34",
- "total": 16268,
- "upcoming": 5524,
+ "updated": "2026-12-13 18:44",
+ "total": 16470,
+ "upcoming": 5734,
  "sources": {
-  "tour": "건너뜀(저장된 것 사용)",
-  "standard": "건너뜀(저장된 것 사용)",
-  "kopis": "건너뜀(저장된 것 사용)",
-  "culture": "건너뜀(저장된 것 사용)",
-  "learning": "335건 (6초)",
-  "instagram": "건너뜀(저장된 것 사용)",
-  "naver": "건너뜀(저장된 것 사용)",
-  "kakao": "건너뜀(저장된 것 사용)"
+  "tour": "556건 (6초)",
+  "standard": "3953건 (24초)",
+  "kopis": "5557건 (242초)",
+  "culture": "4480건 (31초)",
+  "learning": "335건 (17초)",
+  "instagram": "키 없음: IG_USER_ID, IG_ACCESS_TOKEN, ANTHROPIC_API_KEY",
+  "naver": "3838건 (706초)",
+  "kakao": "키 없음: KAKAO_REST_KEY"
  }
 }
