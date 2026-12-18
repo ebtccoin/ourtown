@@ -1,14 +1,14 @@
 {
- "updated": "2026-12-17 02:33",
- "total": 16830,
- "upcoming": 5937,
+ "updated": "2026-12-18 00:27",
+ "total": 17005,
+ "upcoming": 6206,
  "sources": {
-  "tour": "실패 → 지난 결과 사용: 요청 실패: https://apis.data.go.kr/B551011/KorService2/searchFestival2 (<urlopen error timed out>)",
-  "standard": "실패 → 지난 결과 사용: 요청 실패: https://www.data.go.kr/download/columList.json (<urlopen error timed out>)",
-  "kopis": "5320건 (218초)",
-  "culture": "실패 → 지난 결과 사용: 요청 실패: https://apis.data.go.kr/B553457/cultureinfo/period2 (<urlopen error timed out>)",
+  "tour": "543건 (4초)",
+  "standard": "3885건 (34초)",
+  "kopis": "5367건 (261초)",
+  "culture": "4489건 (25초)",
   "instagram": "키 없음: IG_USER_ID, IG_ACCESS_TOKEN, ANTHROPIC_API_KEY",
-  "naver": "5124건 (411초)",
+  "naver": "5536건 (389초)",
   "kakao": "키 없음: KAKAO_REST_KEY"
  }
 }
