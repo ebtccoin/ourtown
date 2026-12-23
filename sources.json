@@ -1,14 +1,14 @@
 {
- "updated": "2026-12-22 02:48",
- "total": 17773,
- "upcoming": 5902,
+ "updated": "2026-12-23 01:19",
+ "total": 17923,
+ "upcoming": 6153,
  "sources": {
-  "tour": "538건 (5초)",
-  "standard": "3852건 (36초)",
-  "kopis": "5116건 (238초)",
-  "culture": "4517건 (148초)",
+  "tour": "541건 (5초)",
+  "standard": "3845건 (36초)",
+  "kopis": "4992건 (315초)",
+  "culture": "4563건 (31초)",
   "instagram": "키 없음: IG_USER_ID, IG_ACCESS_TOKEN, ANTHROPIC_API_KEY",
-  "naver": "7251건 (399초)",
+  "naver": "7752건 (426초)",
   "kakao": "키 없음: KAKAO_REST_KEY"
  }
 }
